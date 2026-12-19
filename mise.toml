@@ -78,6 +78,10 @@ run = "hk check --all --profile candidate --profile release"
 description = "Run the dots integration suite against target/release/yb"
 run = 'bash scripts/accept.sh "$@"'
 
+[tasks.bench]
+description = "Benchmark target/release/yb against live yabai in an isolated temp HOME"
+run = 'bash scripts/bench.sh "$@"'
+
 # Releases (docs/adr/0001-releases.md): semantic-release reads .releaserc.yml; CI runs these on push to main.
 [tasks.release]
 description = "semantic-release from the commits since the last tag; `-- --dry-run --no-ci` previews it locally"
