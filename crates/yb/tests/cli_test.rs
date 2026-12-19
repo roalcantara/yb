@@ -1,0 +1,208 @@
+use std::collections::BTreeSet;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use tempfile::TempDir;
+
+const ALL_36_COMMANDS: &[&str] = &[
+    "space",
+    "move",
+    "focus",
+    "swap",
+    "send-display",
+    "screen",
+    "border",
+    "split",
+    "arrange",
+    "layout",
+    "float",
+    "pin",
+    "zoom",
+    "scratchpad",
+    "resize",
+    "balance",
+    "rotate",
+    "close",
+    "app",
+    "browser",
+    "term",
+    "quick",
+    "nvim",
+    "system",
+    "hotkeys",
+    "notes",
+    "tui",
+    "log",
+    "event",
+    "bar",
+    "spaces",
+    "sa",
+    "update",
+    "use",
+    "run",
+    "load-sa",
+];
+
+#[expect(clippy::expect_used, reason = "test setup helper: a failed setup is a failed test")]
+fn write_recording_yabai(dir: &Path) -> (PathBuf, PathBuf) {
+    let log = dir.join("yabai-calls.log");
+    let script = dir.join("fake-yabai");
+    fs::write(
+        &script,
+        format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", log.display()),
+    )
+    .expect("write recording yabai stub");
+    let mut perms = fs::metadata(&script).expect("stat stub").permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&script, perms).expect("chmod stub");
+    (script, log)
+}
+
+#[test]
+fn rejects_each_argument_kind() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let (yabai, log) = write_recording_yabai(dir.path());
+
+    let cases: &[&[&str]] = &[
+        &["space", "11"],
+        &["space", "0"],
+        &["move", "11"],
+        &["focus", "up"],
+        &["swap", "ne"],
+        &["send-display", "x"],
+        &["screen", "x"],
+        &["split", "diagonal"],
+        &["arrange", "west"],
+        &["zoom", "half"],
+        &["resize", "w"],
+        &["rotate", "180"],
+        &["frobnicate"],
+        &["space"],
+        &["app"],
+        &["tui", "x"],
+        &["event"],
+        &["use"],
+    ];
+
+    for args in cases {
+        let out = Command::new(env!("CARGO_BIN_EXE_yb"))
+            .args(*args)
+            .env("HOME", &home)
+            .env("DOTS_YABAI", &yabai)
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "expected exit 2 for {args:?}, got {:?}, stdout={}, stderr={}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr),
+        );
+        assert!(
+            !log.exists(),
+            "yabai must not be called on rejected args {args:?}, log={:?}",
+            fs::read_to_string(&log)
+        );
+    }
+}
+
+#[expect(clippy::expect_used, reason = "test helper: spawning yb binary must succeed")]
+fn complete_candidates(line: &str) -> BTreeSet<String> {
+    let out = Command::new(env!("CARGO_BIN_EXE_yb"))
+        .args(["__complete_word__", "--shell", "zsh", "--line", line])
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("run yb __complete_word__");
+    assert!(
+        out.status.success(),
+        "__complete_word__ failed for {line:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.split('\t').next())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn completion_needs_no_usage_cli() {
+    let out = Command::new(env!("CARGO_BIN_EXE_yb"))
+        .args(["completion", "zsh"])
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "yb completion zsh failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let script = String::from_utf8_lossy(&out.stdout);
+    assert!(script.starts_with("#compdef yb\n"), "script header: {script}");
+    assert!(script.contains("__complete_word__"));
+
+    let top = complete_candidates("yb ");
+    for cmd in ALL_36_COMMANDS {
+        assert!(top.contains(*cmd), "completion missing command {cmd:?}; got {top:?}");
+    }
+
+    let focus = complete_candidates("yb focus ");
+    let expected: BTreeSet<String> = ["west", "east", "north", "south"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(focus, expected);
+}
+
+fn parse_kdl_choices(kdl: &str) -> Vec<(String, BTreeSet<String>)> {
+    let mut result = Vec::new();
+    let mut current_cmd: Option<String> = None;
+    for line in kdl.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("cmd ") {
+            let name = rest.split_whitespace().next().unwrap_or("").trim_matches('"');
+            current_cmd = Some(name.to_owned());
+        } else if let Some(rest) = trimmed.strip_prefix("choices ")
+            && let Some(cmd) = current_cmd.clone()
+        {
+            let mut choices = BTreeSet::new();
+            for token in rest.split_whitespace() {
+                choices.insert(token.trim_matches('"').to_owned());
+            }
+            result.push((cmd, choices));
+        }
+    }
+    result
+}
+
+#[test]
+fn kdl_matches_the_cli() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let committed = fs::read_to_string(root.join("yb.usage.kdl")).unwrap();
+
+    let out = Command::new(env!("CARGO_BIN_EXE_yb"))
+        .arg("__usage_spec__")
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "yb __usage_spec__ failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let generated = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(committed, generated);
+
+    let choice_sets = parse_kdl_choices(&committed);
+    assert!(!choice_sets.is_empty(), "expected choices blocks in yb.usage.kdl");
+    for (cmd, expected) in choice_sets {
+        let actual = complete_candidates(&format!("yb {cmd} "));
+        assert_eq!(actual, expected, "completion choices mismatch for command {cmd}");
+    }
+}
