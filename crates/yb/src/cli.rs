@@ -25,7 +25,6 @@ pub struct YbCli {
 
 /// Every `yb` subcommand (36 commands plus `completion`).
 #[derive(Subcommands, Debug)]
-#[expect(dead_code, reason = "command fields read by handlers in Tasks 6-14")]
 pub enum Command {
     /// Focus a space: 1-10 (labels s1-s10), next, prev or recent
     Space {
@@ -209,52 +208,6 @@ pub enum Command {
 
     /// Generate shell completion scripts
     Completion(Completion),
-}
-
-impl Command {
-    /// Canonical kebab-case command name as typed on the CLI.
-    #[must_use]
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::Space { .. } => "space",
-            Self::Move { .. } => "move",
-            Self::Focus { .. } => "focus",
-            Self::Swap { .. } => "swap",
-            Self::SendDisplay { .. } => "send-display",
-            Self::Screen { .. } => "screen",
-            Self::Border => "border",
-            Self::Split { .. } => "split",
-            Self::Arrange { .. } => "arrange",
-            Self::Layout => "layout",
-            Self::Float => "float",
-            Self::Pin => "pin",
-            Self::Zoom { .. } => "zoom",
-            Self::Scratchpad { .. } => "scratchpad",
-            Self::Resize { .. } => "resize",
-            Self::Balance => "balance",
-            Self::Rotate { .. } => "rotate",
-            Self::Close => "close",
-            Self::App { .. } => "app",
-            Self::Browser { .. } => "browser",
-            Self::Term => "term",
-            Self::Quick => "quick",
-            Self::Nvim => "nvim",
-            Self::System => "system",
-            Self::Hotkeys => "hotkeys",
-            Self::Notes => "notes",
-            Self::Tui { .. } => "tui",
-            Self::Log { .. } => "log",
-            Self::Event { .. } => "event",
-            Self::Bar { .. } => "bar",
-            Self::Spaces => "spaces",
-            Self::Sa => "sa",
-            Self::Update => "update",
-            Self::Use { .. } => "use",
-            Self::Run => "run",
-            Self::LoadSa => "load-sa",
-            Self::Completion(_) => "completion",
-        }
-    }
 }
 
 #[cfg(test)]

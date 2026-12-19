@@ -3,13 +3,13 @@
 mod apps;
 mod bar;
 mod layout;
+mod move_window;
 mod sa;
 mod spaces_keys;
 mod spaces_sync;
+mod trace_cmds;
 mod tui;
 mod windows;
-
-use std::io::{self, Write};
 
 use crate::border;
 use crate::cli::Command;
@@ -20,6 +20,7 @@ use crate::ctx::Ctx;
 pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
     match cmd {
         Command::Space { target } => spaces_keys::space(target, ctx),
+        Command::Move { n, stay } => move_window::run(n, *stay, ctx),
         Command::Focus { dir } => windows::focus(dir, ctx),
         Command::Swap { dir } => windows::swap(dir, ctx),
         Command::SendDisplay { dir } => windows::send_display(dir, ctx),
@@ -51,15 +52,15 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
             height,
             pause,
         } => tui::run(name, command, width, height, *pause, ctx),
+        Command::Log { follow } => trace_cmds::show_log(*follow, ctx),
+        Command::Event { name } => trace_cmds::trace_event(name, ctx),
         Command::Bar { svg } => bar::run(svg.as_deref(), ctx),
         Command::Spaces => spaces_sync::run(ctx),
         Command::Sa | Command::Update => sa::setup_sa(ctx),
         Command::Use { bin } => sa::use_yabai(bin, ctx),
         Command::Run => sa::run_yabai(ctx),
         Command::LoadSa => sa::load_sa(ctx),
-        other => {
-            let _ = writeln!(io::stderr().lock(), "yb: {} is not ported yet", other.name());
-            1
-        }
+        // Handled in `main` before constructing `Ctx`.
+        Command::Completion(_) => 0,
     }
 }
