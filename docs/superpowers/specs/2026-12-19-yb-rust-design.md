@@ -254,6 +254,40 @@ porting.
   no test asserts it.
 - usage-rs 7.6 supports `choices(…)` and `default = …` in its derive, which every `#USAGE` argument needs; phase 1
   proves rejection of each argument kind with its own test (criterion 3), since usage is lax unless told otherwise.
+  A parse failure exits 2 (usage-rs, as `xc`); criterion 3 asks only for non-zero.
+
+Added while writing the plan (2026-12-19), so that the plan decides no architecture of its own:
+
+- **Processes that stay processes.** Besides the external programs listed under Design, these macOS tools stay
+  processes, resolved through `PATH` (all live in `/usr/bin`, so criterion 5 holds): `sips` (PNG dpi), `plutil`
+  (LaunchServices plist), `system_profiler` (built-in display), `tail` (`yb log`), `id` (`id -un`/`id -u` fallbacks).
+  Everything else today's script starts (`jq`, `date`, `stat`, `mkdir`, `shasum`, `mktemp`, `base64`, `cut`, `head`,
+  `tr`, `mv`, `rm`) is done in-process.
+- **Absolute paths kept from today:** `/bin/zsh -lc` in the TUI line, `/opt/homebrew/bin/resvg` as `DOTS_RESVG`'s
+  default, `$HOME/.local/share/janky-borders/bin/borders` as `DOTS_BORDERS`'s default, `/opt/homebrew/bin/yabai` as
+  the last yabai fallback.
+- **Crates beyond the Design's:** `sha2` (sudoers hash), `base64` (bar PNG), `tempfile` (a run-time dependency of `yb`:
+  sudoers rule and bar images), `rustix` with `process` (`kill -0` for the border's pid: `unsafe_code` is forbidden, so
+  no `libc`). The spaces lock uses `std::fs::File::try_lock` (stable since Rust 1.89), polled every 100 ms up to 30 s,
+  as today's `zsystem flock -t 30`.
+- **Transport details:** a spawn failure of the process transport is exit 127 with `yb: cannot run <bin>: <err>` on
+  stderr; a socket reply that is empty is success with no output, as yabai's own client.
+- **Port order:** `border` is ported with the layout group, not last: `zoom` calls it. Otherwise phase 2's order holds.
+- **Delivery to `~/.local/bin/yb`:** the Brewfile's `cargo` line installs to `$CARGO_HOME/bin/yb`; a dots bootstrap task
+  `.mise/tasks/bootstrap/yabai/yb-link.sh`, modelled on `bootstrap/gopass/pass-link.sh`, links `~/.local/bin/yb` to it.
+- **Release archives:** macOS arm64 and x86-64 only; the Linux job runs `yb-core`'s tests and builds no archive.
+- **Benchmarks never touch the live state:** `mise run bench` runs with a temporary `HOME` whose `yabai-bin` names the
+  live build, `DOTS_BORDERS=/usr/bin/true` (the border logic runs; the live `borders` is never messaged), the socket
+  transport. Criterion 9 runs `hyperfine --warmup 5 --runs 50` (55 calls) and one more `yb float`, then checks the
+  window's `is-floating` equals its value before. Criterion 10 restores the window before each run with hyperfine's
+  `--prepare` (not timed), and "not counting polling" means the mean of the runs under 50 ms (no extra `window_on`
+  poll); both means are reported.
+- **Live checks that move windows are the owner's:** criterion 5's `yb focus west` and `yb move 3`, and criterion 10's
+  benchmark, run only after the owner says yes. `yb border` and `yb event window_focused` (read-only, temporary `HOME`)
+  run without asking.
+- **Where the work happens:** phases 1–3 in `~/Work/yb` itself on branch `feat/yb-rust`, never in a worktree of this
+  repository. dots is touched only through its own worktrees: `~/.local/share/dots-yb-acceptance` (detached at
+  `e4bfc93f`, for criterion 1) and, in phase 4, `~/.local/share/dots-yb-cutover`.
 
 ## Left to the builder
 
