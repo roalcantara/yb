@@ -148,12 +148,12 @@ pub enum Command {
     /// Open Raycast Notes
     Notes,
 
-    /// Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
+    /// Open a TUI in a floating Ghostty window centred on the focused screen
     #[usage(
-        long_help = "Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
+        long_help = "Open a TUI in a floating Ghostty window centred on the focused screen\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
     )]
     Tui {
-        /// The TUI's name, as in config/tuis.toml
+        /// The TUI's name (the window is titled tui:<name>)
         name: String,
         /// What to run, through the login shell
         #[usage(long)]
@@ -179,7 +179,7 @@ pub enum Command {
     /// Trace a yabai event (yabairc signals call this)
     Event { name: String },
 
-    #[usage(help = "Print the space strip for the SwiftBar plugin (config/swiftbar)")]
+    #[usage(help = "Print the space strip for a SwiftBar plugin")]
     Bar {
         /// Print the strip as SVG in this colour instead (for checks)
         #[usage(long, value_name = "colour")]

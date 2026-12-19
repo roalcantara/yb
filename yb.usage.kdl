@@ -128,9 +128,9 @@ cmd hotkeys help="Open the kb Hotkeys command" {
 cmd notes help="Open Raycast Notes" {
     flag "-h --help" help="Print help" action=help builtin=#true
 }
-cmd tui help="Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)" {
+cmd tui help="Open a TUI in a floating Ghostty window centred on the focused screen" {
     long_help #"""
-Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
+Open a TUI in a floating Ghostty window centred on the focused screen
 
 The window is titled tui:<name>; a second call focuses it. It closes when the tool exits.
 """#
@@ -145,7 +145,7 @@ The window is titled tui:<name>; a second call focuses it. It closes when the to
     }
     flag --pause help="Wait for a key before the window closes (for one-shot commands)"
     flag "-h --help" help="Print help" action=help builtin=#true
-    arg <NAME> help="The TUI's name, as in config/tuis.toml"
+    arg <NAME> help="The TUI's name (the window is titled tui:<name>)"
 }
 cmd log help="Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events" {
     flag "-f --follow" help="Keep following new lines"
@@ -155,7 +155,7 @@ cmd event help="Trace a yabai event (yabairc signals call this)" {
     flag "-h --help" help="Print help" action=help builtin=#true
     arg <NAME>
 }
-cmd bar help="Print the space strip for the SwiftBar plugin (config/swiftbar)" {
+cmd bar help="Print the space strip for a SwiftBar plugin" {
     flag --svg help="Print the strip as SVG in this colour instead (for checks)" {
         arg <colour>
     }
