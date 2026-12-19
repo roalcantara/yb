@@ -44,7 +44,6 @@ impl Ctx {
     }
 
     /// Returns `$HOME/.local/state/dots`.
-    #[expect(dead_code, reason = "used by border/log/spaces/sa commands in Tasks 8-14")]
     #[must_use]
     pub fn state_dir(&self) -> &Path {
         &self.state

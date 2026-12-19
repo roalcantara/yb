@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 jiff.workspace = true
+rustix.workspace = true
 tempfile.workspace = true
 usage-rs = { workspace = true, features = ["completions"] }
 yb-core.workspace = true

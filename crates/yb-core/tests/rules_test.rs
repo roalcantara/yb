@@ -1,4 +1,8 @@
-use yb_core::rules::{resize_steps, rotate_degrees};
+use yb_core::model::Window;
+use yb_core::rules::{
+    ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, arrange_plan, border_colour, hud_uri, resize_steps,
+    rotate_degrees,
+};
 
 #[test]
 fn maps_resize_steps() {
@@ -12,4 +16,85 @@ fn maps_resize_steps() {
 fn maps_rotate_degrees() {
     assert_eq!(rotate_degrees("cw"), "270");
     assert_eq!(rotate_degrees("ccw"), "90");
+}
+
+#[test]
+fn computes_arrange_plan() {
+    let none = Window::default();
+    assert_eq!(arrange_plan("left", &none), None);
+
+    let solo = Window {
+        split_type: Some("none".to_owned()),
+        ..Window::default()
+    };
+    assert_eq!(arrange_plan("right", &solo), None);
+
+    let wrong_split_and_child = Window {
+        split_type: Some("horizontal".to_owned()),
+        split_child: Some("second_child".to_owned()),
+        ..Window::default()
+    };
+    assert_eq!(
+        arrange_plan("left", &wrong_split_and_child),
+        Some(ArrangePlan {
+            toggle_split: true,
+            swap: Some("west"),
+        })
+    );
+
+    let already_arranged = Window {
+        split_type: Some("vertical".to_owned()),
+        split_child: Some("second_child".to_owned()),
+        ..Window::default()
+    };
+    assert_eq!(
+        arrange_plan("right", &already_arranged),
+        Some(ArrangePlan {
+            toggle_split: false,
+            swap: None,
+        })
+    );
+
+    let wrong_child_up = Window {
+        split_type: Some("horizontal".to_owned()),
+        split_child: Some("second_child".to_owned()),
+        ..Window::default()
+    };
+    assert_eq!(
+        arrange_plan("up", &wrong_child_up),
+        Some(ArrangePlan {
+            toggle_split: false,
+            swap: Some("north"),
+        })
+    );
+}
+
+#[test]
+fn picks_border_colour() {
+    assert_eq!(border_colour(&Window::default()), BORDER_NORMAL);
+
+    let parent_zoom = Window {
+        has_parent_zoom: true,
+        ..Window::default()
+    };
+    assert_eq!(border_colour(&parent_zoom), BORDER_ZOOMED);
+
+    let full_zoom = Window {
+        has_fullscreen_zoom: true,
+        ..Window::default()
+    };
+    assert_eq!(border_colour(&full_zoom), BORDER_ZOOMED);
+
+    let native_fs = Window {
+        is_native_fullscreen: true,
+        has_fullscreen_zoom: true,
+        ..Window::default()
+    };
+    assert_eq!(border_colour(&native_fs), BORDER_HIDDEN);
+}
+
+#[test]
+fn encodes_hud_uri_like_jq() {
+    assert_eq!(hud_uri("Floating"), "%7B%22text%22%3A%22Floating%22%7D");
+    assert_eq!(hud_uri("Tiled"), "%7B%22text%22%3A%22Tiled%22%7D");
 }

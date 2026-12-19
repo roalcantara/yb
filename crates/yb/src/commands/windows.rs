@@ -76,7 +76,10 @@ pub fn zoom(kind: &str, ctx: &Ctx) -> i32 {
     } else {
         "zoom-parent"
     };
-    status(ctx.y(&["window", "--toggle", arg]))
+    if let Err(rc) = ctx.y(&["window", "--toggle", arg]) {
+        return rc;
+    }
+    crate::border::run(ctx)
 }
 
 #[must_use]

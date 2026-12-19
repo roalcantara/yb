@@ -1,5 +1,6 @@
 //! `yb`: native macOS window-management CLI for `yabai`.
 
+mod border;
 mod cli;
 mod commands;
 mod ctx;
