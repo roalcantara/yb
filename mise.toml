@@ -1,0 +1,122 @@
+min_version = "2026.11.15"
+
+[settings]
+# mise.lock records every tool's download and checksum for the machines that run this repo: Apple silicon
+# Macs and CI's Linux runners. Run `mise lock` after changing a tool: CI installs with --locked, and fails otherwise.
+lockfile_platforms = ["linux-x64", "macos-arm64"]
+# Rust comes from rust-toolchain.toml, the file rustup reads: one pin, its channel and components, for both.
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+jactionlint = "2.7.1"
+"aqua:gitleaks/gitleaks" = "8.30.1"
+"aqua:jackchuka/mdschema" = "0.17.0"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
+"github:bnjbvr/cargo-machete" = "0.10.1"
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
+dprint = "0.66.2"
+hk = { version = "2.15.0", workflow = "release.yml" }
+ls-lint = "2.3.2"
+# Generates docs/usage.md from yb.usage.kdl (hk's usage-md step).
+usage = "7.6.0"
+pinact = "5.0.2"
+# Provides cchk, which hk's branch step runs.
+"pipx:commit-check" = "2.26.1"
+# Installs pipx tools from their locks in .mise/locks (mise needs uv >= 0.12.10 for that).
+uv = "0.13.13"
+# The interpreter the pipx tools run on: mise probes `python` on PATH before installing one (2026.10.7).
+python = "3.13.18"
+pkl = "0.33.1"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+taplo = "0.10.0"
+# TOML linting against schemas (tombi.toml); taplo formats.
+tombi = "1.11.4"
+typos = "1.53.0"
+zizmor = "1.33.1"
+"npm:quick-commitlint" = { version = "0.1.3", allow_low_downloads = true }
+node = "26.14.0"
+
+[tasks.setup]
+description = "Install tools, fetch crates and the git hooks"
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  mise install
+  cargo fetch --locked
+  {% if env.CI is defined %}
+    echo "CI detected — skipping git hooks"
+  {% else %}
+    hk install --mise
+  {% endif %}
+'''
+
+[tasks.gate]
+description = "Run every quality gate, stopping at the first failure. --fast runs tests and clippy only."
+usage = 'flag "--fast" help="nextest and clippy only, for inner loops"'
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  cargo nextest run --workspace --locked
+  cargo test --doc --workspace --locked # nextest does not run doctests
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+  if [ "${usage_fast:-false}" = "true" ]; then exit 0; fi
+  cargo build --workspace --release --locked
+  hk check --all
+  cargo deny check
+  RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
+'''
+
+[tasks.audit]
+description = "Run the slow and release hk profiles (rustdoc, coverage, cargo-deny, gitleaks history, zizmor)"
+run = "hk check --all --profile candidate --profile release"
+
+[tasks.accept]
+description = "Run the dots integration suite against target/release/yb"
+run = 'bash scripts/accept.sh "$@"'
+
+[tasks.bench]
+description = "Benchmark target/release/yb against live yabai in an isolated temp HOME"
+run = 'bash scripts/bench.sh "$@"'
+
+# Releases (docs/adr/0001-releases.md): semantic-release reads .releaserc.yml; CI runs these on push to main.
+[tasks.release]
+description = "semantic-release from the commits since the last tag; `-- --dry-run --no-ci` previews it locally"
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # The locked install (.github/release/package-lock.json): every package and its dependencies are pinned.
+  npm ci --ignore-scripts --no-audit --no-fund --prefix .github/release
+  exec .github/release/node_modules/.bin/semantic-release "$@"
+'''
+
+[tasks.outdated]
+description = "Check for outdated dependencies"
+usage = '''
+  flag "--mise" help="ONLY Mise outdated check"
+'''
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  if [ "${usage_mise:-true}" = "true" ]; then
+    mise outdated --local --bump
+  fi
+'''
+
+[tasks.bump]
+description = "Bump outdated dependencies"
+usage = '''
+  flag "--mise" help="ONLY Mise outdated dependencies bump"
+'''
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  if [ "${usage_mise:-true}" = "true" ]; then
+    mise upgrade --local --bump
+  fi
+'''

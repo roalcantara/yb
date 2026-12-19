@@ -1,0 +1,19 @@
+[package]
+name = "yb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+base64.workspace = true
+jiff.workspace = true
+rustix.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+usage-rs = { workspace = true, features = ["completions"] }
+yb-core.workspace = true
+
+[lints]
+workspace = true

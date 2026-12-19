@@ -1,0 +1,22 @@
+{
+  "lineWidth": 120,
+  "indentWidth": 2,
+  "markdown": { "lineWidth": 120 },
+  "json": { "preferSingleLine": true },
+  "exec": { "commands": [{ "command": "shfmt -i {{indent_width}} --apply-ignore", "exts": ["sh", "bash"] }] },
+  "excludes": [
+    "target/**",
+    "tmp/**",
+    "crates/*/tests/snapshots/**",
+    "crates/*/tests/fixtures/**",
+    "docs/usage.md",
+    ".github/release/package-lock.json",
+    ".mise/**",
+    "**/*.lock"
+  ],
+  "plugins": [
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/markdown@0.30.3",
+    "npm:@dprint/exec@0.9.1/plugin.json@3d65dde97cc4ed73616d0d9c7c446cd2679e7064ff8c128b6a59cdb1a6d09863"
+  ]
+}

@@ -1,0 +1,24 @@
+ls:
+  .dir: regex:^([a-z0-9-]+|\.github|\.mise)$
+
+  # Rust modules are snake_case; crate directories kebab-case.
+  crates:
+    .dir: kebab-case
+  crates/*/src:
+    .dir: snake_case
+    .rs: snake_case
+  crates/*/tests:
+    .rs: snake_case
+  crates/*/benches:
+    .rs: snake_case
+
+ignore:
+  - .mise
+  - .git
+  - .vscode
+  - target
+  - tmp
+  - .ls-lint.yml
+  - .github/release/node_modules
+  - .superpowers
+  - .delta

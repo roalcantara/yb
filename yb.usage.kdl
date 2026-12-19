@@ -1,0 +1,196 @@
+name yb
+bin yb
+version "0.0.0"
+about "Yabai actions for the fn layer"
+subcommand_required #true
+flag "-h --help" help="Print help" action=help builtin=#true
+flag "-V --version" help="Print version" action=version builtin=#true
+example "yb space 6"
+example "yb move 3 --stay"
+example "yb focus west"
+cmd space help="Focus a space: 1-10 (labels s1-s10), next, prev or recent" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <TARGET> {
+        choices "1" "2" "3" "4" "5" "6" "7" "8" "9" "10" next prev recent
+    }
+}
+cmd move help="Move the focused window to a space and follow it" {
+    flag --stay help="Stay on the current space"
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <N> {
+        choices "1" "2" "3" "4" "5" "6" "7" "8" "9" "10"
+    }
+}
+cmd focus help="Focus the window that way, or the screen that way at the edge" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <DIR> {
+        choices west east north south
+    }
+    complete dir type=none
+}
+cmd swap help="Swap the focused window with its neighbour" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <DIR> {
+        choices west east north south
+    }
+    complete dir type=none
+}
+cmd send-display help="Send the focused window to the screen that way and follow it" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <DIR> {
+        choices west east north south
+    }
+    complete dir type=none
+}
+cmd screen help="Focus the screen that way" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <DIR> {
+        choices west east north south
+    }
+    complete dir type=none
+}
+cmd border help="Colour the outline: amber while the focused window is zoomed (fn + f / fn + ⌥f), else the gradient" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd split help="Set the split the focused window shares with its neighbour: vertical = side by side, horizontal = one above the other; toggle without one" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg "[ORIENTATION]" {
+        choices vertical horizontal
+    }
+}
+cmd arrange help="Arrange the focused window and its neighbour: side by side (left/right) or one above the other (up/down), focused on that side" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <DIR> {
+        choices left right up down
+    }
+    complete dir type=none
+}
+cmd layout help="Toggle the space between tiled (bsp) and floating; a stacked space goes back to tiled" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd float help="Toggle tiled or floating" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd pin help="Toggle floating, on top, on every space of its screen" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd zoom help="Fill the space (full) or the parent split (parent)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <KIND> {
+        choices full parent
+    }
+}
+cmd scratchpad help="Toggle the scratchpad window" {
+    flag --send help="Send the focused window to the scratchpad instead"
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd resize help="Narrower (w-), wider (w+), shorter (h-) or taller (h+)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <STEP> {
+        choices w- w+ h- h+
+    }
+}
+cmd balance help="Balance the split sizes" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd rotate help="Rotate the layout 90 degrees, clockwise (cw, default) or counter-clockwise (ccw)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg "[DIRECTION]" default=cw {
+        choices cw ccw
+    }
+}
+cmd close help="Close the focused window" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd app help="Open an app by name" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <NAME>
+}
+cmd browser help="Open a new tab in the default browser's front window, or a new window of it" {
+    flag --window help="Open a new browser window on the focused screen"
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd term help="Open a new Ghostty window (launches Ghostty when it is not running)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd quick help="Toggle the Ghostty Quick Terminal overlay" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd nvim help="Open Neovim in a new Ghostty window" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd system help="Open the kb System command (lock, sleep, restart)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd hotkeys help="Open the kb Hotkeys command" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd notes help="Open Raycast Notes" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd tui help="Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)" {
+    long_help #"""
+Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
+
+The window is titled tui:<name>; a second call focuses it. It closes when the tool exits.
+"""#
+    flag --command help="What to run, through the login shell" required=#true {
+        arg <COMMAND>
+    }
+    flag --width help="Window width in points" default="875" {
+        arg <WIDTH>
+    }
+    flag --height help="Window height in points" default="600" {
+        arg <HEIGHT>
+    }
+    flag --pause help="Wait for a key before the window closes (for one-shot commands)"
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <NAME> help="The TUI's name, as in config/tuis.toml"
+}
+cmd log help="Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events" {
+    flag "-f --follow" help="Keep following new lines"
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd event help="Trace a yabai event (yabairc signals call this)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <NAME>
+}
+cmd bar help="Print the space strip for the SwiftBar plugin (config/swiftbar)" {
+    flag --svg help="Print the strip as SVG in this colour instead (for checks)" {
+        arg <colour>
+    }
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd spaces help="Keep ten labelled spaces: s1-s5 built-in, s6-s10 external (all ten on one screen)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd sa help="Set up the scripting addition: sudoers rule for --load-sa and the arm64e boot argument" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd update help="Alias of sa" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd use help="Choose the yabai binary the agent runs and --load-sa loads, then refresh the sudoers rule" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <BIN> help="brew (the default), or the path of a yabai build"
+}
+cmd run help="Run the chosen yabai (the launchd agent's program)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd load-sa help="Load the chosen yabai's scripting addition, never waiting for a password (yabairc)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd completion help="Generate shell completion scripts" {
+    flag --install help="Write the script where the shell looks for it instead of printing it" effect=write
+    flag --force help="With --install, replace a file that was not generated by usage" effect=destructive requires=--install {
+        long_help #"""
+With --install, replace a file that was not generated by usage
+
+The file is overwritten without a backup, which is why this is labeled destructive.
+"""#
+    }
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <SHELL> help="Shell to generate completions for" {
+        choices bash elvish fish nu nushell powershell pwsh zsh
+    }
+}

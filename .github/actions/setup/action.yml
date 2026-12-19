@@ -1,0 +1,17 @@
+name: Set up
+description: The Rust toolchain from rust-toolchain.toml, then every tool in mise.toml (cached).
+inputs:
+  rust-cache:
+    description: Cache Cargo's registry and build output (Swatinem/rust-cache).
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # The toolchain first: the Cargo cache keys its entry on the toolchain, which rustup installs from
+    # rust-toolchain.toml, so it is in place before the cache step runs.
+    - name: Install the Rust toolchain
+      shell: bash
+      run: rustup toolchain install
+    - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+    - if: inputs.rust-cache == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
