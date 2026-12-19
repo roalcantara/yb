@@ -3,6 +3,7 @@
 mod border;
 mod cli;
 mod commands;
+mod config;
 mod ctx;
 mod env;
 mod migrate;

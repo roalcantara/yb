@@ -10,9 +10,13 @@ use yb_core::rules::border_colour;
 
 use crate::ctx::{Ctx, is_executable_file};
 
-/// Resolves the `borders` executable path: `YB_BORDERS_BIN`, else `$HOME/.local/share/janky-borders/bin/borders`.
+/// Resolves the `borders` executable path: `YB_BORDERS_BIN`, else `[borders] bin`,
+/// else `$HOME/.local/share/janky-borders/bin/borders`.
 fn borders_bin(ctx: &Ctx) -> PathBuf {
-    if let Some(path) = ctx.env.get_non_empty("YB_BORDERS_BIN") {
+    if let Some(path) = yb_core::settings::pick(
+        ctx.env.get_non_empty("YB_BORDERS_BIN"),
+        ctx.settings.borders.bin.as_deref(),
+    ) {
         return PathBuf::from(path);
     }
     ctx.env.get_non_empty("HOME").map_or_else(
@@ -87,5 +91,78 @@ pub fn run(ctx: &Ctx) -> i32 {
         }
         Ok(st) => st.code().unwrap_or(1),
         Err(_) => 1,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use tempfile::TempDir;
+
+    use super::borders_bin;
+    use crate::ctx::Ctx;
+    use crate::env::Env;
+    use crate::paths::config_file;
+    use crate::yabai::{Output, Yabai};
+
+    struct NoYabai(PathBuf);
+
+    impl Yabai for NoYabai {
+        fn send(&self, _args: &[&str]) -> Output {
+            Output {
+                code: 1,
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            }
+        }
+
+        fn bin(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    fn ctx_with(home: &Path, env_borders: Option<&str>, config: Option<&str>) -> Ctx {
+        let mut env = Env::default()
+            .with("HOME", home.to_str().unwrap())
+            .with("YB_YABAI", "/nonexistent/yabai");
+        if let Some(value) = env_borders {
+            env = env.with("YB_BORDERS_BIN", value);
+        }
+        if let Some(text) = config {
+            let path = config_file(&env);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, text).unwrap();
+        }
+        Ctx::with_yabai(
+            env,
+            &["border".to_owned()],
+            Box::new(NoYabai(PathBuf::from("/nonexistent/yabai"))),
+        )
+    }
+
+    #[test]
+    fn env_wins_over_config_and_default() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(dir.path(), Some("/from/env"), Some("[borders]\nbin = \"/from/file\"\n"));
+        assert_eq!(borders_bin(&ctx), PathBuf::from("/from/env"));
+    }
+
+    #[test]
+    fn config_wins_over_default_and_empty_env_counts_as_unset() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(dir.path(), Some(""), Some("[borders]\nbin = \"/from/file\"\n"));
+        assert_eq!(borders_bin(&ctx), PathBuf::from("/from/file"));
+    }
+
+    #[test]
+    fn default_is_home_janky_borders() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(dir.path(), None, None);
+        assert_eq!(
+            borders_bin(&ctx),
+            dir.path().join(".local/share/janky-borders/bin/borders")
+        );
     }
 }

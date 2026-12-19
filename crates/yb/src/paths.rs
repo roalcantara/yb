@@ -18,10 +18,6 @@ pub fn state_dir(env: &Env) -> PathBuf {
 
 /// Resolves yb's config file: `$XDG_CONFIG_HOME/yb/config.toml`, else `$HOME/.config/yb/config.toml`.
 #[must_use]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "Task 4 reads the config file with this helper")
-)]
 pub fn config_file(env: &Env) -> PathBuf {
     if let Some(dir) = env.get_non_empty("XDG_CONFIG_HOME") {
         return PathBuf::from(dir).join("yb").join("config.toml");

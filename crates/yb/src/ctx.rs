@@ -11,7 +11,9 @@ use std::time::Duration;
 use jiff::ZonedDateTime;
 use yb_core::lines::where_text;
 use yb_core::model::{Space, builtin_display_from_profiler, parse};
+use yb_core::settings::Settings;
 
+use crate::config;
 use crate::env::Env;
 use crate::trace;
 use crate::yabai::{Yabai, connect};
@@ -30,6 +32,8 @@ pub struct Ctx {
     pub yabai: Box<dyn Yabai>,
     /// Raw CLI arguments joined by a single space (matching zsh's `$*`).
     pub args: String,
+    /// Settings from `config.toml` (or defaults).
+    pub settings: Settings,
     state: PathBuf,
 }
 
@@ -37,22 +41,29 @@ impl Ctx {
     /// Builds a runtime context from an environment snapshot and raw CLI arguments (excluding argv0).
     #[must_use]
     pub fn new(env: Env, raw_args: &[String]) -> Self {
+        let (settings, config_line) = config::load(&env);
         let yabai = connect(&env);
-        Self::from_parts(env, raw_args, yabai)
+        let ctx = Self::from_parts(env, raw_args, yabai, settings);
+        if let Some(line) = config_line {
+            ctx.log(&line);
+        }
+        ctx
     }
 
     #[cfg(test)]
     #[must_use]
     pub fn with_yabai(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
-        Self::from_parts(env, raw_args, yabai)
+        let (settings, _) = config::load(&env);
+        Self::from_parts(env, raw_args, yabai, settings)
     }
 
-    fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
+    fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>, settings: Settings) -> Self {
         let state = crate::paths::state_dir(&env);
         Self {
             env,
             yabai,
             args: raw_args.join(" "),
+            settings,
             state,
         }
     }
@@ -186,6 +197,27 @@ mod tests {
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(state_entries, vec!["yb".to_owned()]);
+    }
+
+    #[test]
+    fn ctx_new_logs_a_malformed_config_once() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join(".config/yb/config.toml");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "[borders").unwrap();
+        let env = Env::default()
+            .with("HOME", dir.path().to_str().unwrap())
+            .with("YB_YABAI", "/nonexistent/yabai");
+        let ctx = Ctx::new(env, &["border".to_owned()]);
+        assert_eq!(ctx.settings, yb_core::settings::Settings::default());
+        let content = fs::read_to_string(dir.path().join(".local/state/yb/yb.log")).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 1, "expected one log line: {content:?}");
+        assert!(lines[0].contains("config: "), "unexpected log line: {lines:?}");
+        assert!(
+            lines[0].contains(&path.display().to_string()),
+            "log line must name the path: {lines:?}"
+        );
     }
 
     #[test]

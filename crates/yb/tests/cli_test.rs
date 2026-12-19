@@ -208,6 +208,41 @@ fn kdl_matches_the_cli() {
 }
 
 #[test]
+fn malformed_config_keeps_the_exit_code_and_logs_one_line() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let run = |home: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_yb"))
+            .arg("bar")
+            .env("HOME", home)
+            .env_remove("XDG_STATE_HOME")
+            .env_remove("XDG_CONFIG_HOME")
+            .env("YB_YABAI", "/nonexistent/yabai")
+            .output()
+            .unwrap()
+    };
+
+    let clean = run(&home);
+    assert_eq!(clean.status.code(), Some(0));
+    assert!(!home.join(".local/state/yb/yb.log").exists());
+
+    let config = home.join(".config/yb/config.toml");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    fs::write(&config, "[borders").unwrap();
+    let malformed = run(&home);
+    assert_eq!(malformed.status.code(), clean.status.code());
+
+    let content = fs::read_to_string(home.join(".local/state/yb/yb.log")).unwrap();
+    let config_lines: Vec<&str> = content.lines().filter(|line| line.contains("config: ")).collect();
+    assert_eq!(config_lines.len(), 1, "expected one config log line: {content:?}");
+    assert!(
+        config_lines[0].contains(&config.display().to_string()),
+        "config log line must name the path: {content:?}"
+    );
+}
+
+#[test]
 fn non_utf8_argument_is_a_usage_error_not_a_panic() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;

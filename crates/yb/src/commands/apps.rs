@@ -43,10 +43,14 @@ pub fn quick() -> i32 {
     osascript::run_osascript_quiet(GHOSTTY_QUICK, &[])
 }
 
-/// Resolves the default `https` browser bundle identifier (`YB_BROWSER_ID`, else `LaunchServices` plist, else Safari).
+/// Resolves the default `https` browser bundle identifier (`YB_BROWSER_ID`, else `[browser] id`,
+/// else `LaunchServices` plist, else Safari).
 #[must_use]
 pub fn browser_id(ctx: &Ctx) -> String {
-    if let Some(id) = ctx.env.get_non_empty("YB_BROWSER_ID") {
+    if let Some(id) = yb_core::settings::pick(
+        ctx.env.get_non_empty("YB_BROWSER_ID"),
+        ctx.settings.browser.id.as_deref(),
+    ) {
         return id.to_owned();
     }
     let plist = ctx
@@ -233,4 +237,78 @@ fn follow_new_window(app: &str, before: &[u64], target_display: u32, ctx: &Ctx) 
         let _ = ctx.y(&["window", &id_str, "--display", &disp_str]);
     }
     ctx.y(&["window", "--focus", &id_str]).err().unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use tempfile::TempDir;
+
+    use super::browser_id;
+    use crate::ctx::Ctx;
+    use crate::env::Env;
+    use crate::paths::config_file;
+    use crate::yabai::{Output, Yabai};
+
+    struct NoYabai(PathBuf);
+
+    impl Yabai for NoYabai {
+        fn send(&self, _args: &[&str]) -> Output {
+            Output {
+                code: 1,
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            }
+        }
+
+        fn bin(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    fn ctx_with(home: &Path, env_id: Option<&str>, config: Option<&str>) -> Ctx {
+        let mut env = Env::default()
+            .with("HOME", home.to_str().unwrap())
+            .with("YB_YABAI", "/nonexistent/yabai");
+        if let Some(value) = env_id {
+            env = env.with("YB_BROWSER_ID", value);
+        }
+        if let Some(text) = config {
+            let path = config_file(&env);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, text).unwrap();
+        }
+        Ctx::with_yabai(
+            env,
+            &["browser".to_owned()],
+            Box::new(NoYabai(PathBuf::from("/nonexistent/yabai"))),
+        )
+    }
+
+    #[test]
+    fn browser_env_wins_over_config_and_default() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(
+            dir.path(),
+            Some("com.env.browser"),
+            Some("[browser]\nid = \"com.file.browser\"\n"),
+        );
+        assert_eq!(browser_id(&ctx), "com.env.browser");
+    }
+
+    #[test]
+    fn browser_config_wins_over_default_and_empty_env_counts_as_unset() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(dir.path(), Some(""), Some("[browser]\nid = \"com.file.browser\"\n"));
+        assert_eq!(browser_id(&ctx), "com.file.browser");
+    }
+
+    #[test]
+    fn browser_default_is_safari_without_plist() {
+        let dir = TempDir::new().unwrap();
+        let ctx = ctx_with(dir.path(), None, None);
+        assert_eq!(browser_id(&ctx), "com.apple.safari");
+    }
 }
