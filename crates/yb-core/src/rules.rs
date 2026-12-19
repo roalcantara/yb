@@ -145,3 +145,76 @@ pub fn new_window_pick(app: &str, before: &[u64], windows: &[Window]) -> Option<
         .find(|w| (app.is_empty() || w.app == app) && !before.contains(&w.id))
         .map(|w| (w.id, w.display, w.is_floating))
 }
+
+/// Shell command run when a TUI exits so Ghostty closes its window.
+pub const TUI_CLOSE: &str = r#"osascript -e "on run argv" -e "tell application \"Ghostty\" to close (every terminal whose name is (item 1 of argv))" -e "end run" "$YB_TUI""#;
+
+/// Builds the `/bin/zsh -lc '...'` command line executed inside a TUI Ghostty surface.
+#[must_use]
+pub fn tui_line(command: &str, pause: bool) -> String {
+    let mut cmd = command.to_owned();
+    if pause {
+        cmd.push_str("; read -k1 -s");
+    }
+    let escaped = cmd.replace('\'', r"'\''");
+    format!("/bin/zsh -lc '{escaped}; {TUI_CLOSE}'")
+}
+
+/// Formats the yabai one-shot `grid=<h>:<w>:<x>:<y>:<width>:<height>` rule value.
+#[must_use]
+pub fn tui_grid(h: i64, w: i64, width: i64, height: i64) -> String {
+    let x = (w - width) / 2;
+    let y = (h - height) / 2;
+    format!("grid={h}:{w}:{x}:{y}:{width}:{height}")
+}
+
+/// Returns `true` when the newly created TUI window landed on the wrong screen or outside size tolerance.
+#[must_use]
+pub const fn tui_needs_fix(on: u32, index: u32, fw: i64, fh: i64, width: i64, height: i64) -> bool {
+    on != index || fw < width - 40 || fw > width + 40 || fh < height - 60 || fh > height + 60
+}
+
+/// Returns the `PATH` injected into a TUI Ghostty surface.
+#[must_use]
+pub fn tui_path(home: &str) -> String {
+    format!(
+        "{home}/.local/bin:{home}/.local/share/mise/shims:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
+    )
+}
+
+/// Parses a strictly positive whole number of screen points (matching zsh's `<1->`).
+#[must_use]
+pub fn parse_positive_points(raw: &str) -> Option<i64> {
+    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse::<i64>().ok().filter(|&n| n >= 1)
+}
+
+/// Floors a screen-space coordinate in points to `i64`.
+#[must_use]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "screen coordinates in points are bounded far below i64::MAX"
+)]
+pub fn floor_i64(value: f64) -> i64 {
+    if value.is_finite() { value.floor() as i64 } else { 0 }
+}
+
+/// Returns `(id, display, frame_w, frame_h)` only when exactly one new Ghostty window matches `title`.
+#[must_use]
+pub fn tui_window_pick(title: &str, before: &[u64], windows: &[Window]) -> Option<(u64, u32, i64, i64)> {
+    let mut matches = windows
+        .iter()
+        .filter(|w| w.app == "Ghostty" && !before.contains(&w.id) && w.title == title);
+    let first = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    Some((
+        first.id,
+        first.display,
+        floor_i64(first.frame.w),
+        floor_i64(first.frame.h),
+    ))
+}

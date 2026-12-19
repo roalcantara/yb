@@ -104,7 +104,6 @@ impl Ctx {
     }
 
     /// Sleeps for the fractional seconds in env `var`, falling back to `default`.
-    #[expect(dead_code, reason = "used by tui and spaces commands in Tasks 10-12")]
     pub fn sleep_secs(&self, var: &str, default: f64) {
         let secs = self
             .env

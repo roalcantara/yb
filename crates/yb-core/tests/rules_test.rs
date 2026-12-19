@@ -1,7 +1,8 @@
 use yb_core::model::Window;
 use yb_core::rules::{
-    ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, BrowserKind, arrange_plan, border_colour,
-    browser_id_from_plist, browser_kind, hud_uri, new_window_pick, resize_steps, rotate_degrees,
+    ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, BrowserKind, TUI_CLOSE, arrange_plan, border_colour,
+    browser_id_from_plist, browser_kind, hud_uri, new_window_pick, parse_positive_points, resize_steps, rotate_degrees,
+    tui_grid, tui_line, tui_needs_fix, tui_path, tui_window_pick,
 };
 
 #[test]
@@ -146,4 +147,64 @@ fn extracts_https_handler_from_launchservices_json() {
     assert_eq!(browser_id_from_plist(json).as_deref(), Some("com.brave.Browser"));
     assert_eq!(browser_id_from_plist(b"{}"), None);
     assert_eq!(browser_id_from_plist(b"invalid"), None);
+}
+
+#[test]
+fn formats_tui_shell_line_with_single_quote_escaping_and_pause() {
+    let line = tui_line("echo 'hi'", false);
+    assert!(line.starts_with("/bin/zsh -lc 'echo '\\''hi'\\''; "), "line={line}");
+    assert!(line.ends_with(&format!("; {TUI_CLOSE}'")), "line={line}");
+
+    let paused = tui_line("ls", true);
+    assert_eq!(paused, format!("/bin/zsh -lc 'ls; read -k1 -s; {TUI_CLOSE}'"));
+}
+
+#[test]
+fn formats_tui_grid_and_checks_fix_tolerances() {
+    assert_eq!(tui_grid(1000, 1600, 875, 600), "grid=1000:1600:362:200:875:600");
+    assert!(!tui_needs_fix(1, 1, 875, 600, 875, 600));
+    assert!(!tui_needs_fix(1, 1, 915, 660, 875, 600));
+    assert!(!tui_needs_fix(1, 1, 835, 540, 875, 600));
+    assert!(tui_needs_fix(2, 1, 875, 600, 875, 600));
+    assert!(tui_needs_fix(1, 1, 916, 600, 875, 600));
+    assert!(tui_needs_fix(1, 1, 875, 539, 875, 600));
+    assert_eq!(
+        tui_path("/Users/u"),
+        "/Users/u/.local/bin:/Users/u/.local/share/mise/shims:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
+    );
+}
+
+#[test]
+fn validates_tui_points_and_picks_unique_tui_window() {
+    assert_eq!(parse_positive_points("875"), Some(875));
+    assert_eq!(parse_positive_points("1"), Some(1));
+    assert_eq!(parse_positive_points("0"), None);
+    assert_eq!(parse_positive_points("-5"), None);
+    assert_eq!(parse_positive_points("875px"), None);
+    assert_eq!(parse_positive_points(""), None);
+
+    let one = vec![Window {
+        id: 10,
+        app: "Ghostty".to_owned(),
+        title: "tui:psc".to_owned(),
+        display: 2,
+        frame: yb_core::model::Frame {
+            x: 0.0,
+            y: 0.0,
+            w: 875.7,
+            h: 600.2,
+        },
+        ..Window::default()
+    }];
+    assert_eq!(tui_window_pick("tui:psc", &[], &one), Some((10, 2, 875, 600)));
+    assert_eq!(tui_window_pick("tui:psc", &[10], &one), None);
+
+    let two = vec![
+        one[0].clone(),
+        Window {
+            id: 11,
+            ..one[0].clone()
+        },
+    ];
+    assert_eq!(tui_window_pick("tui:psc", &[], &two), None);
 }

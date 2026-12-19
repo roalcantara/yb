@@ -3,6 +3,7 @@
 mod apps;
 mod layout;
 mod spaces_keys;
+mod tui;
 mod windows;
 
 use std::io::{self, Write};
@@ -40,6 +41,13 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
         Command::System => apps::kb("system.screen"),
         Command::Hotkeys => apps::kb("hotkeys.screen"),
         Command::Notes => apps::notes(),
+        Command::Tui {
+            name,
+            command,
+            width,
+            height,
+            pause,
+        } => tui::run(name, command, width, height, *pause, ctx),
         other => {
             let _ = writeln!(io::stderr().lock(), "yb: {} is not ported yet", other.name());
             1
