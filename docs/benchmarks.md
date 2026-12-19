@@ -37,7 +37,17 @@ The time is yabai's and macOS's, not the client's: Rust and zsh measure the same
 | `yb move 9 --stay` (zsh)                | 107.9 ± 22.9 ms | 82.3 ms |
 | `yabai -m window 1017 --space s9` alone | 28.6 ± 6.1 ms   | 20.3 ms |
 
-The move command alone takes ~29 ms, and the window never reports its new space at the first check, so every run
-also waits at least one 50 ms `window_on` step (ported from zsh: 20 checks, 50 ms apart). The floor is about 80 ms
-whatever the client; criterion 10's ≤ 35 ms assumed a ~4 ms yabai call. Meeting it would need a spec change: a
-different criterion, or a shorter poll step.
+Where the time goes, from the same calls sent over the socket one by one (10 moves, 0.3 s settle, medians):
+
+| Step                                                 | Median             | Min … max       |
+| ---------------------------------------------------- | ------------------ | --------------- |
+| `query --windows --window`, `--spaces`, `--displays` | 1.3 / 4.1 / 0.8 ms |                 |
+| `window 1017 --space s9`                             | 16.7 ms            | 13.2 … 38.1 ms  |
+| first `query --windows --window 1017` after the move | 58.1 ms            | 49.2 … 72.9 ms  |
+| total                                                | 80.4 ms            | 71.3 … 122.3 ms |
+
+The window is on its new space at that first check in 10 runs of 10, so `window_on` never sleeps: yabai holds the
+reply until macOS has finished the move, ~50–70 ms. A shorter poll step was tried and measured no change (95.4 ±
+13.2 ms). The only way under 35 ms is to skip the check after the move, and the dots suite requires it (`window 7
+did not reach s9`): macOS 27.3 refuses some moves while yabai exits 0. Criterion 10's ≤ 35 ms assumed a ~4 ms yabai
+call; it needs the owner's decision.
