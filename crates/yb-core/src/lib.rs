@@ -4,4 +4,5 @@ pub mod bar;
 pub mod lines;
 pub mod model;
 pub mod rules;
+pub mod spaces;
 pub mod wire;
