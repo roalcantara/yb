@@ -99,3 +99,38 @@ pub fn parse<T: DeserializeOwned + Default>(raw: &[u8]) -> T {
     }
     serde_json::from_slice(raw).unwrap_or_default()
 }
+
+/// Extracts the built-in display's `_spdisplays_displayID` from `system_profiler SPDisplaysDataType -json`.
+#[must_use]
+pub fn builtin_display_from_profiler(raw: &[u8]) -> String {
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(raw) else {
+        return String::new();
+    };
+    let Some(gpus) = value.get("SPDisplaysDataType").and_then(serde_json::Value::as_array) else {
+        return String::new();
+    };
+    for gpu in gpus {
+        let Some(ndrvs) = gpu.get("spdisplays_ndrvs").and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        for drv in ndrvs {
+            if drv
+                .get("spdisplays_connection_type")
+                .and_then(serde_json::Value::as_str)
+                == Some("spdisplays_internal")
+                && let Some(id_val) = drv.get("_spdisplays_displayID")
+            {
+                if let Some(s) = id_val.as_str() {
+                    return s.to_owned();
+                }
+                if let Some(n) = id_val.as_u64() {
+                    return n.to_string();
+                }
+                if let Some(n) = id_val.as_i64() {
+                    return n.to_string();
+                }
+            }
+        }
+    }
+    String::new()
+}

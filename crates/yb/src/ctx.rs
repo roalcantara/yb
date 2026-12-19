@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use jiff::ZonedDateTime;
 use yb_core::lines::where_text;
-use yb_core::model::{Space, parse};
+use yb_core::model::{Space, builtin_display_from_profiler, parse};
 
 use crate::env::Env;
 use crate::trace;
@@ -123,6 +123,22 @@ impl Ctx {
             .get_non_empty("YB_WAIT_STEPS")
             .and_then(|raw| raw.parse::<u32>().ok())
             .unwrap_or(20)
+    }
+
+    /// Reads the built-in display ID from `DOTS_DISPLAYS_JSON` or `system_profiler SPDisplaysDataType -json`.
+    #[must_use]
+    pub fn builtin_display(&self) -> String {
+        let bytes = if let Some(path) = self.env.get_non_empty("DOTS_DISPLAYS_JSON") {
+            fs::read(path).unwrap_or_default()
+        } else {
+            std::process::Command::new("system_profiler")
+                .args(["SPDisplaysDataType", "-json"])
+                .stderr(std::process::Stdio::null())
+                .output()
+                .map(|out| out.stdout)
+                .unwrap_or_default()
+        };
+        builtin_display_from_profiler(&bytes)
     }
 }
 

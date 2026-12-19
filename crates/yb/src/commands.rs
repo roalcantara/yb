@@ -1,6 +1,7 @@
 //! Command dispatcher shared across all subcommands.
 
 mod apps;
+mod bar;
 mod layout;
 mod spaces_keys;
 mod tui;
@@ -48,6 +49,7 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
             height,
             pause,
         } => tui::run(name, command, width, height, *pause, ctx),
+        Command::Bar { svg } => bar::run(svg.as_deref(), ctx),
         other => {
             let _ = writeln!(io::stderr().lock(), "yb: {} is not ported yet", other.name());
             1
