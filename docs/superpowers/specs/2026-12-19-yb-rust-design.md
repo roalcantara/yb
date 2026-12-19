@@ -168,7 +168,9 @@ The work is done when all of these hold. Each names how it is checked.
 8. `yb event window_focused` ≤ 7 ms mean (baselines 27.5 ms and 22.7 ms). Revised from 6 ms after phase 0: yabai's
    own reply after idle is 2.7–4.2 ms, which left too little margin.
 9. `yb float` twice in a row (a pair that leaves the window as it was) ≤ 10 ms mean per call.
-10. `yb move N --stay` between two spaces on the same screen ≤ 35 ms mean, not counting `YB_WAIT_STEPS` polling.
+10. `yb move N --stay` between two spaces on the same screen ≤ 100 ms mean, measured by `mise run bench` with a 0.3 s
+    settle before each run. (Owner's decision, 2026-12-19: was ≤ 35 ms not counting polling, which no client can meet;
+    see [the benchmarks](../../benchmarks.md#why-yb-move-needed-a-new-criterion-10).)
 11. A benchmark task in the new repository (`mise run bench`) reproduces 7–10.
 
 If the phase-0 spike (below) finds a socket query slower than 4 ms, stop and revise 7–10 with the owner before
@@ -280,8 +282,8 @@ Added while writing the plan (2026-12-19), so that the plan decides no architect
   live build, `DOTS_BORDERS=/usr/bin/true` (the border logic runs; the live `borders` is never messaged), the socket
   transport. Criterion 9 runs `hyperfine --warmup 5 --runs 50` (55 calls) and one more `yb float`, then checks the
   window's `is-floating` equals its value before. Criterion 10 restores the window before each run with hyperfine's
-  `--prepare` (not timed), and "not counting polling" means the mean of the runs under 50 ms (no extra `window_on`
-  poll); both means are reported.
+  `--prepare` (not timed), then waits 0.3 s so each move does not queue behind the previous one's animation; the
+  mean of all runs is the result.
 - **Live checks that move windows are the owner's:** criterion 5's `yb focus west` and `yb move 3`, and criterion 10's
   benchmark, run only after the owner says yes. `yb border` and `yb event window_focused` (read-only, temporary `HOME`)
   run without asking.
