@@ -1,1 +1,25 @@
-target/
+/target/
+/tmp/
+
+.DS_Store
+
+# Brainstorming prototypes and temporary visual assets
+/.superpowers/
+
+# Machine-local settings.
+/mise.local.toml
+/mise.*.local.toml
+/.miserc.local.toml
+
+# Local agent worktrees, never committed.
+/.delta/
+
+# fnox: local overrides, never committed.
+/fnox.local.toml
+/.fnox.local.toml
+
+# The locked release tooling (.github/release/), installed by `mise run release`.
+node_modules/
+
+# Release archives built by .github/package.sh
+/dist/

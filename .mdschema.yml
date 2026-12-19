@@ -1,0 +1,22 @@
+# README layout: the headings of crafting-effective-readmes' OSS template (templates/oss.md), in its order, and nothing
+# else. Change the template choice, not this file, to change the layout.
+structure:
+  - heading:
+      pattern: '# .*'
+    children:
+      - heading: '## About'
+      - heading: '## Features'
+      - heading: '## Installation'
+        children:
+          - heading: '### Requirements'
+      - heading: '## Usage'
+        children:
+          - heading: '### More Examples'
+      - heading: '## Documentation'
+      - heading: '## Contributing'
+        children:
+          - heading: '### Development Setup'
+          - heading: '### Running Tests'
+      - heading: '## Roadmap'
+      - heading: '## Acknowledgments'
+      - heading: '## License'

@@ -17,21 +17,21 @@ The client's output is byte-identical to `yabai -m` for `query --windows --windo
 
 ## Numbers
 
-| Command | Mean ± σ | Min … max |
-| --- | --- | --- |
+| Command                                             | Mean ± σ                 | Min … max     |
+| --------------------------------------------------- | ------------------------ | ------------- |
 | `yabai -m query --windows --window` (run 1 / run 2) | 7.0 ± 2.2 / 6.3 ± 2.1 ms | 3.9 … 11.2 ms |
-| spike `query --windows --window` (run 1 / run 2) | 4.3 ± 2.0 / 4.1 ± 1.9 ms | 2.6 … 8.3 ms |
-| spike `query --displays --display` | 4.2 ± 1.9 ms | 2.8 … 8.0 ms |
-| empty C binary / empty Rust binary (start floor) | 1.0 / 1.3 ms | |
+| spike `query --windows --window` (run 1 / run 2)    | 4.3 ± 2.0 / 4.1 ± 1.9 ms | 2.6 … 8.3 ms  |
+| spike `query --displays --display`                  | 4.2 ± 1.9 ms             | 2.8 … 8.0 ms  |
+| empty C binary / empty Rust binary (start floor)    | 1.0 / 1.3 ms             |               |
 
 Round trip within one process (Python, no process start), `query --windows --window`:
 
-| Idle before the query | Mean | Median | p90 |
-| --- | --- | --- | --- |
-| 0 (back to back) | 1.20 ms | 0.85 ms | 1.46 ms |
-| 5 ms | 2.13 ms | 1.81 ms | 4.01 ms |
-| 50 ms | 4.70 ms | 4.15 ms | 8.41 ms |
-| 300 ms | 3.84 ms | 2.73 ms | 7.54 ms |
+| Idle before the query | Mean    | Median  | p90     |
+| --------------------- | ------- | ------- | ------- |
+| 0 (back to back)      | 1.20 ms | 0.85 ms | 1.46 ms |
+| 5 ms                  | 2.13 ms | 1.81 ms | 4.01 ms |
+| 50 ms                 | 4.70 ms | 4.15 ms | 8.41 ms |
+| 300 ms                | 3.84 ms | 2.73 ms | 7.54 ms |
 
 Reading: the client costs ~1.3 ms (process start); the rest, and all the variance, is yabai waking to answer after
 idle. No client can go below that.

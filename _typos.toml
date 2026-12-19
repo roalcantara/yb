@@ -1,0 +1,18 @@
+[files]
+extend-exclude = [
+  ".mise/",
+  "crates/*/tests/snapshots/",
+  "crates/*/tests/fixtures/",
+  "target/",
+  "*.lock",
+  ".github/release/package-lock.json",
+]
+
+[default.extend-words]
+yabai = "yabai"
+yabairc = "yabairc"
+resvg = "resvg"
+osascript = "osascript"
+visudo = "visudo"
+csrutil = "csrutil"
+nvram = "nvram"

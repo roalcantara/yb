@@ -24,13 +24,13 @@ cover them), and the window manager itself (a spike of yabai without the scripti
 
 ## Baseline (measured 2026-12-19, macOS 27.3, yabai fork live, mean of 20 runs)
 
-| Call | Today |
-| --- | --- |
-| `yb border` (yabai runs it on 3 signals per focus change) | 50.4 ms |
-| `yb event window_focused` (trace signal) | 27.5 ms |
-| One-call keys (`focus`, `float`, `balance`…), incl. the closing trace | ~30–35 ms |
-| `yb move N` (fn + ⇧ 1…0): ~10 yabai calls, ~6 `jq` | ~100–150 ms plus the wait for the window to land |
-| Building blocks: `yabai -m query` 6–8 ms · `jq` ~7 ms · zsh start ~5 ms · `usage` ~3–5 ms · `osascript` ~32 ms | |
+| Call                                                                                                           | Today                                            |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `yb border` (yabai runs it on 3 signals per focus change)                                                      | 50.4 ms                                          |
+| `yb event window_focused` (trace signal)                                                                       | 27.5 ms                                          |
+| One-call keys (`focus`, `float`, `balance`…), incl. the closing trace                                          | ~30–35 ms                                        |
+| `yb move N` (fn + ⇧ 1…0): ~10 yabai calls, ~6 `jq`                                                             | ~100–150 ms plus the wait for the window to land |
+| Building blocks: `yabai -m query` 6–8 ms · `jq` ~7 ms · zsh start ~5 ms · `usage` ~3–5 ms · `osascript` ~32 ms |                                                  |
 
 After the zsh quick wins (dots commit `759f8220`), measured the same day: `yb border` 23.8 ms, `yb event
 window_focused` 22.7 ms. Every speed result is reported against both baselines.
@@ -114,7 +114,7 @@ A `Yabai` trait with two transports, choosing the same message (the argument lis
   written down in [the spike record](../spikes/2026-12-19-phase0-socket-spike.md#protocol-read-from-source).
 - **Process:** spawn `<bin> -m <args…>`. Used when `DOTS_YABAI` is set (the test stub) and as the fallback when the
   socket cannot be reached.
-- *Builder's call:* fall back only when connecting to the socket fails. Once a message is sent, a broken reply is a
+- _Builder's call:_ fall back only when connecting to the socket fails. Once a message is sent, a broken reply is a
   failure (logged, non-zero exit), never a retry through the process: a retried `window --close` or `space --focus
   recent` would act twice.
 
@@ -210,11 +210,11 @@ porting.
    tui → bar → sa/use/run/load-sa → tracing/border/move.
 3. Benchmarks (7–11) and the quality gates (12–14), on this repository's own branch and pull request.
 4. **Release and cutover, the last phase (15–19).** In order, each pause waiting for the owner's word:
-   1. *Pause:* the owner allows creating `roalcantara/yb` on GitHub, pushing, and tagging the first release.
+   1. _Pause:_ the owner allows creating `roalcantara/yb` on GitHub, pushing, and tagging the first release.
    2. Release `vX.Y.Z` through the release flow of phase 1; its CI builds and tries the archives.
    3. A dots branch (in its own worktree, never the shared checkout): the Brewfile line for the tagged release, the
       `~/.local/bin/yb` link, the removal of `config/bin/yb`, the committed completion, the docs (15–18).
-   4. *Pause:* the owner allows replacing the live `~/.local/bin/yb`, the one Karabiner and yabai call.
+   4. _Pause:_ the owner allows replacing the live `~/.local/bin/yb`, the one Karabiner and yabai call.
    5. Install from the Brewfile, switch the link, and run the live checks of criterion 19. If any fails, roll back
       (criterion 18) and report.
 
@@ -228,13 +228,13 @@ porting.
 
 ## Risks
 
-| Risk | Mitigation |
-| --- | --- |
-| The socket protocol differs between yabai builds | Read it from the source of the build in use; the process transport is the fallback; criterion 6 |
-| Most time is yabai itself, not process starts | Phase 0 measures it before any porting |
+| Risk                                                                           | Mitigation                                                                                                                              |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The socket protocol differs between yabai builds                               | Read it from the source of the build in use; the process transport is the fallback; criterion 6                                         |
+| Most time is yabai itself, not process starts                                  | Phase 0 measures it before any porting                                                                                                  |
 | The window manager changes (yabai without the scripting addition, or Amethyst) | The port keeps yabai behind the `Yabai` trait; the spike's outcome may drop `sa`/`load-sa`/`spaces` features, which the suite will show |
-| Behaviour drift during the port | The unchanged dots suite (criterion 1) is the contract |
-| `osascript` keys stay slow (~32 ms each) | Accepted: out of scope; a later change could use Apple Events natively |
+| Behaviour drift during the port                                                | The unchanged dots suite (criterion 1) is the contract                                                                                  |
+| `osascript` keys stay slow (~32 ms each)                                       | Accepted: out of scope; a later change could use Apple Events natively                                                                  |
 
 ## Changes from the dots spec
 
