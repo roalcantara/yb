@@ -75,7 +75,7 @@ pub fn run(ctx: &Ctx) -> i32 {
                 ctx.log("spaces still on a screen yabai no longer reports");
                 return 1;
             }
-            ctx.sleep_secs("DOTS_SPACES_WAIT", 0.5);
+            ctx.sleep_secs("YB_SPACES_WAIT", 0.5);
             let refreshed = match ctx.y(&["query", "--displays"]) {
                 Ok(bytes) => bytes,
                 Err(rc) => return rc,
@@ -212,8 +212,8 @@ mod tests {
         ]);
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_DISPLAYS_JSON", displays_json.to_str().unwrap())
-            .with("DOTS_SPACES_WAIT", "0");
+            .with("YB_DISPLAYS_JSON", displays_json.to_str().unwrap())
+            .with("YB_SPACES_WAIT", "0");
         let ctx = Ctx::with_yabai(env, &["spaces".to_owned()], Box::new(yabai));
         assert_eq!(run(&ctx), 0);
     }
@@ -239,7 +239,7 @@ mod tests {
         ]);
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_DISPLAYS_JSON", displays_json.to_str().unwrap());
+            .with("YB_DISPLAYS_JSON", displays_json.to_str().unwrap());
         let ctx = Ctx::with_yabai(env, &["spaces".to_owned()], Box::new(yabai));
 
         assert_eq!(run(&ctx), 2);

@@ -92,7 +92,7 @@ fn rejects_each_argument_kind() {
         let out = Command::new(env!("CARGO_BIN_EXE_yb"))
             .args(*args)
             .env("HOME", &home)
-            .env("DOTS_YABAI", &yabai)
+            .env("YB_YABAI", &yabai)
             .output()
             .unwrap();
         assert_eq!(
@@ -218,7 +218,7 @@ fn non_utf8_argument_is_a_usage_error_not_a_panic() {
         .arg("focus")
         .arg(OsStr::from_bytes(b"west\xff"))
         .env("HOME", dir.path())
-        .env("DOTS_YABAI", &yabai)
+        .env("YB_YABAI", &yabai)
         .output()
         .unwrap();
     assert_eq!(

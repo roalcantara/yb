@@ -182,7 +182,7 @@ fn no_retry_after_send() {
 }
 
 #[test]
-fn dots_yabai_selects_process_and_resolve_bin_precedence() {
+fn yb_yabai_selects_process_and_resolve_bin_precedence() {
     let dir = TempDir::new().unwrap();
     let script = write_exec_script(dir.path(), "recording-yabai", r#"printf 'stub:%s\n' "$*""#);
 
@@ -209,7 +209,7 @@ fn dots_yabai_selects_process_and_resolve_bin_precedence() {
 
     let env = Env::default()
         .with("USER", &fake_user)
-        .with("DOTS_YABAI", script.to_str().unwrap());
+        .with("YB_YABAI", script.to_str().unwrap());
     let out = connect(&env).send(&["query", "--spaces"]);
 
     stop.store(true, Ordering::Relaxed);
@@ -220,11 +220,8 @@ fn dots_yabai_selects_process_and_resolve_bin_precedence() {
     assert_eq!(out.stdout, b"stub:-m query --spaces\n");
     assert!(!hit.load(Ordering::SeqCst));
 
-    // resolve_bin precedence: DOTS_YABAI > yabai-bin file > /opt/homebrew/bin/yabai
-    assert_eq!(
-        resolve_bin(&Env::default().with("DOTS_YABAI", "/x")),
-        PathBuf::from("/x")
-    );
+    // resolve_bin precedence: YB_YABAI > yabai-bin file > /opt/homebrew/bin/yabai
+    assert_eq!(resolve_bin(&Env::default().with("YB_YABAI", "/x")), PathBuf::from("/x"));
 
     let state_dir = dir.path().join(".local/state/yb");
     fs::create_dir_all(&state_dir).unwrap();

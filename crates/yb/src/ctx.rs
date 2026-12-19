@@ -26,7 +26,7 @@ pub fn is_executable_file(path: &Path) -> bool {
 pub struct Ctx {
     /// Snapshot of process environment variables.
     pub env: Env,
-    /// Selected `yabai` transport (socket default, process fallback or `DOTS_YABAI`).
+    /// Selected `yabai` transport (socket default, process fallback or `YB_YABAI`).
     pub yabai: Box<dyn Yabai>,
     /// Raw CLI arguments joined by a single space (matching zsh's `$*`).
     pub args: String,
@@ -139,10 +139,10 @@ impl Ctx {
             .unwrap_or(20)
     }
 
-    /// Reads the built-in display ID from `DOTS_DISPLAYS_JSON` or `system_profiler SPDisplaysDataType -json`.
+    /// Reads the built-in display ID from `YB_DISPLAYS_JSON` or `system_profiler SPDisplaysDataType -json`.
     #[must_use]
     pub fn builtin_display(&self) -> String {
-        let bytes = if let Some(path) = self.env.get_non_empty("DOTS_DISPLAYS_JSON") {
+        let bytes = if let Some(path) = self.env.get_non_empty("YB_DISPLAYS_JSON") {
             fs::read(path).unwrap_or_default()
         } else {
             std::process::Command::new("system_profiler")
@@ -170,7 +170,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_YABAI", "/nonexistent/yabai");
+            .with("YB_YABAI", "/nonexistent/yabai");
         let raw_args = vec!["app".to_owned(), "Visual Studio Code".to_owned()];
         let ctx = Ctx::new(env, &raw_args);
         assert_eq!(ctx.args, "app Visual Studio Code");
@@ -193,7 +193,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_YABAI", "/nonexistent/yabai")
+            .with("YB_YABAI", "/nonexistent/yabai")
             .with("YB_TUI_SETTLE", "1e30");
         let ctx = Ctx::new(env, &[]);
         ctx.sleep_secs("YB_TUI_SETTLE", 0.0);

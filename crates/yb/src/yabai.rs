@@ -13,7 +13,7 @@ use crate::env::Env;
 use process::Process;
 use socket::Socket;
 
-/// Default `yabai` binary path when neither `DOTS_YABAI` nor `yabai-bin` is set.
+/// Default `yabai` binary path when neither `YB_YABAI` nor `yabai-bin` is set.
 const DEFAULT_YABAI_BIN: &str = "/opt/homebrew/bin/yabai";
 
 /// Result of sending one message to `yabai`.
@@ -36,10 +36,10 @@ pub trait Yabai {
     fn bin(&self) -> &Path;
 }
 
-/// Resolves the `yabai` binary path: `DOTS_YABAI`, else `yabai-bin` in yb's state folder, else `/opt/homebrew/bin/yabai`.
+/// Resolves the `yabai` binary path: `YB_YABAI`, else `yabai-bin` in yb's state folder, else `/opt/homebrew/bin/yabai`.
 #[must_use]
 pub fn resolve_bin(env: &Env) -> PathBuf {
-    if let Some(bin) = env.get_non_empty("DOTS_YABAI") {
+    if let Some(bin) = env.get_non_empty("YB_YABAI") {
         return PathBuf::from(bin);
     }
     let marker = crate::paths::state_dir(env).join("yabai-bin");
@@ -52,11 +52,11 @@ pub fn resolve_bin(env: &Env) -> PathBuf {
     PathBuf::from(DEFAULT_YABAI_BIN)
 }
 
-/// Selects the transport: `Process` when `DOTS_YABAI` is set, else `Socket` with `Process` fallback.
+/// Selects the transport: `Process` when `YB_YABAI` is set, else `Socket` with `Process` fallback.
 #[must_use]
 pub fn connect(env: &Env) -> Box<dyn Yabai> {
     let bin = resolve_bin(env);
-    if env.get_non_empty("DOTS_YABAI").is_some() {
+    if env.get_non_empty("YB_YABAI").is_some() {
         return Box::new(Process::new(bin));
     }
     let sock = env

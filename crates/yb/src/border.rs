@@ -10,9 +10,9 @@ use yb_core::rules::border_colour;
 
 use crate::ctx::{Ctx, is_executable_file};
 
-/// Resolves the `borders` executable path: `DOTS_BORDERS`, else `$HOME/.local/share/janky-borders/bin/borders`.
+/// Resolves the `borders` executable path: `YB_BORDERS_BIN`, else `$HOME/.local/share/janky-borders/bin/borders`.
 fn borders_bin(ctx: &Ctx) -> PathBuf {
-    if let Some(path) = ctx.env.get_non_empty("DOTS_BORDERS") {
+    if let Some(path) = ctx.env.get_non_empty("YB_BORDERS_BIN") {
         return PathBuf::from(path);
     }
     ctx.env.get_non_empty("HOME").map_or_else(

@@ -43,10 +43,10 @@ pub fn quick() -> i32 {
     osascript::run_osascript_quiet(GHOSTTY_QUICK, &[])
 }
 
-/// Resolves the default `https` browser bundle identifier (`DOTS_BROWSER_ID`, else `LaunchServices` plist, else Safari).
+/// Resolves the default `https` browser bundle identifier (`YB_BROWSER_ID`, else `LaunchServices` plist, else Safari).
 #[must_use]
 pub fn browser_id(ctx: &Ctx) -> String {
-    if let Some(id) = ctx.env.get_non_empty("DOTS_BROWSER_ID") {
+    if let Some(id) = ctx.env.get_non_empty("YB_BROWSER_ID") {
         return id.to_owned();
     }
     let plist = ctx
