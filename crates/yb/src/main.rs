@@ -5,6 +5,7 @@ mod cli;
 mod commands;
 mod ctx;
 mod env;
+mod migrate;
 mod osascript;
 mod paths;
 mod trace;
@@ -75,7 +76,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let ctx = Ctx::new(Env::from_os(), &raw_args);
+    let env = Env::from_os();
+    migrate::migrate_state(&env);
+    let ctx = Ctx::new(env, &raw_args);
 
     if !skips_yabai_preflight(&cli.command) && !ctx.yabai_present() {
         let bin = ctx.yabai.bin().display();
