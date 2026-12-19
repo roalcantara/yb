@@ -1,0 +1,246 @@
+# CI and releases (docs/adr/0001-releases.md). A terminal can run the same commands: mise tasks for the checks and the
+# release, .github/package.sh for an archive, plain cargo for msrv and install.
+#
+#   linux, macos, msrv, install ─┐
+#                                ├─ ready ─┐
+#   plan ─ build ────────────────┘         ├─ release (main, when there is a version)
+#     └────────────────────────────────────┘
+#
+# Every pull request and every push to main runs the four checks. A pull request, and a manual run on a branch, skips
+# plan and builds version 0.0.0-ci, so a release program is tried before one exists. On main, plan asks for the version
+# the commits call for, build bakes it in, and release publishes only after ready passed; a manual run on main can
+# retry that release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A run on main is never cancelled once started. GitHub keeps one run waiting and replaces it with the newest, which
+  # loses nothing because semantic-release reads every commit since the last tag.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions: {}
+
+env:
+  CI: true
+  CARGO_TERM_COLOR: always
+  MISE_LOCKED: "true"
+
+jobs:
+  # yb is macOS-only; Linux verifies the pure yb-core crate plus formatting and cargo-deny.
+  linux:
+    name: Core checks (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        with:
+          rust-cache: "true"
+      - run: |
+          cargo nextest run -p yb-core --locked
+          cargo clippy -p yb-core --all-targets --locked -- -D warnings
+          cargo fmt -- --check
+          cargo deny check
+
+  # Full gate on macOS, the tool's home platform. ready waits for it.
+  macos:
+    name: Checks (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        with:
+          rust-cache: "true"
+      - run: mise run gate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The oldest Rust the manifest promises: with only a newer compiler, code that needs more than the declared minimum
+  # goes unnoticed. ready waits for it.
+  msrv:
+    name: Oldest supported Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read MSRV from Cargo.toml
+        id: msrv
+        shell: bash
+        run: |
+          version=$(grep -m1 '^rust-version = ' Cargo.toml | cut -d'"' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install MSRV toolchain
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: rustup toolchain install "$MSRV" --profile minimal
+      - name: cargo check and test on MSRV
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: |
+          cargo "+$MSRV" check --workspace --locked
+          cargo "+$MSRV" test -p yb-core --locked
+
+  # cargo install: the path a user without mise takes. ready waits for it.
+  install:
+    name: Install from source
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      # `cargo install` from this checkout, with a version baked in as the build job does (YB_VERSION).
+      - name: cargo install
+        run: cargo install --locked --path crates/yb --root "$RUNNER_TEMP/yb"
+        env:
+          YB_VERSION: 0.0.0-ci
+      - name: The binary reports the baked version
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/yb/bin/yb" --version | grep -F 0.0.0-ci
+
+  # Asks semantic-release what version the commits since the last tag call for; that output decides whether build and
+  # release run. A failure costs the release, not the merge: ready accepts a skipped build on main, so the checks alone
+  # decide. build waits for it.
+  plan:
+    name: Plan the version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # semantic-release is the only tool this job runs.
+      MISE_ENABLE_TOOLS: node
+    permissions:
+      contents: write # semantic-release checks it could push, even on --dry-run
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # semantic-release reads every tag and commit
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - id: plan # .releaserc.yml's verifyReleaseCmd writes `version` here when there is one
+        run: mise run release -- --dry-run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Tries the release program on every pull request (version 0.0.0-ci) and on main when a version is planned: an
+  # archive is only worth publishing once its program has run. ready waits for it. No Cargo cache here: release
+  # programs are built clean.
+  build:
+    name: Build and try
+    needs: plan
+    if: "!cancelled() && (github.ref != 'refs/heads/main' || needs.plan.outputs.version != '')"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.plan.outputs.version || '0.0.0-ci' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo needs only the Rust toolchain: no mise tools.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - run: rustup target add "$TARGET"
+      - name: Build, package and try the program
+        run: bash .github/package.sh "$TARGET" "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main' # a pull request's archive is tried, never published
+        with:
+          name: yb-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  # The rule behind the "Ready to merge" check: it passes only when every required job passed, and it runs even after
+  # a failure so a skipped check cannot count as passed. release waits for it.
+  ready:
+    name: Ready to merge
+    needs: [linux, macos, msrv, install, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply the ready rule
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          BUILD_OPTIONAL: ${{ github.ref == 'refs/heads/main' }}
+        run: bash .github/ready.sh
+
+  # Publishes what every check passed: the macOS archives are attested first, so a failure there leaves no tag behind,
+  # then semantic-release tags and uploads them.
+  release:
+    name: Publish the release
+    needs: [ready, plan, build]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # semantic-release is the only tool this job runs.
+      MISE_ENABLE_TOOLS: node
+    permissions:
+      contents: write # the tag and the release; nothing is pushed to main
+      id-token: write # actions/attest signs with the run's own identity
+      attestations: write # stores the proof of origin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false # semantic-release pushes with GITHUB_TOKEN itself
+      - uses: $/.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      # Before semantic-release, so a failure leaves no tag behind.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - run: mise run release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

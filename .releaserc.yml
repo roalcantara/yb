@@ -1,0 +1,42 @@
+# semantic-release (docs/adr/0001-releases.md): the tag and the GitHub Release, from the commits since the last tag. The
+# Release notes are the changelog; nothing is committed back to main. `mise run release` runs it from the locked install
+# in .github/release/; CI does on every push to main (.github/workflows/ci.yml).
+branches: [main]
+repositoryUrl: https://github.com/roalcantara/yb.git
+plugins:
+  # Pre-1.0: breaking changes bump the minor version (removed at v1.0.0, docs/adr/0001-releases.md).
+  # ref, docs, chore, test, ci, build, style → no release.
+  - - '@semantic-release/commit-analyzer'
+    - preset: conventionalcommits
+      releaseRules:
+        - { breaking: true, release: minor }
+        - { type: feat, release: minor }
+        - { type: fix, release: patch }
+        - { type: perf, release: patch }
+  - - '@semantic-release/release-notes-generator'
+    - preset: conventionalcommits
+      presetConfig:
+        types:
+          - { type: feat, section: Features }
+          - { type: fix, section: Bug Fixes }
+          - { type: perf, section: Performance }
+          - { type: ref, hidden: true }
+          - { type: docs, hidden: true }
+          - { type: chore, hidden: true }
+          - { type: test, hidden: true }
+          - { type: ci, hidden: true }
+          - { type: build, hidden: true }
+          - { type: style, hidden: true }
+  - - '@semantic-release/exec'
+    # verifyRelease runs on --dry-run too: CI's plan job reads the next version from here, and the build job bakes it
+    # into the binaries (YB_VERSION).
+    - verifyReleaseCmd: '[ -z "$GITHUB_OUTPUT" ] || echo "version=${nextRelease.version}" >> "$GITHUB_OUTPUT"'
+  - - '@semantic-release/github'
+    - assets:
+        - path: dist/*.tar.gz
+        - path: dist/*.sha256
+      # No comments or labels on issues and pull requests, and no issue on failure: the run log says it.
+      successComment: false
+      releasedLabels: false
+      failComment: false
+      failTitle: false

@@ -147,6 +147,12 @@ local baseline_steps = new Mapping<String, Step> {
     ["mise"] = Builtins.mise
     ["dprint"] = Builtins.dprint
     ["shellcheck"] = Builtins.shellcheck
+    // The rule behind the "Ready to merge" check decides whether a change may merge, so nothing merges on a rule
+    // that does not pass its own table: the gate runs the test, not the rule.
+    ["ready-rule"] {
+        glob = List(".github/ready*.sh")
+        check = "bash .github/ready_test.sh"
+    }
     ["actionlint"] {
         glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
         check = "mise exec -- jactionlint {{files}}"

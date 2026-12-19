@@ -70,6 +70,21 @@ run = '''
   RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
 '''
 
+[tasks.audit]
+description = "Run the slow and release hk profiles (rustdoc, coverage, cargo-deny, gitleaks history, zizmor)"
+run = "hk check --all --profile candidate --profile release"
+
+# Releases (docs/adr/0001-releases.md): semantic-release reads .releaserc.yml; CI runs these on push to main.
+[tasks.release]
+description = "semantic-release from the commits since the last tag; `-- --dry-run --no-ci` previews it locally"
+run = '''
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # The locked install (.github/release/package-lock.json): every package and its dependencies are pinned.
+  npm ci --ignore-scripts --no-audit --no-fund --prefix .github/release
+  exec .github/release/node_modules/.bin/semantic-release "$@"
+'''
+
 [tasks.outdated]
 description = "Check for outdated dependencies"
 usage = '''
