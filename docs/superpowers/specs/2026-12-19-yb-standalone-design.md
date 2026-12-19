@@ -73,43 +73,56 @@ Loosely after mise, only where it costs nothing now:
 
 ### yb PR
 
-1. **State folder.** `Ctx::state_dir` returns `$XDG_STATE_HOME/yb`, else `$HOME/.local/state/yb`. Every user
-   (`yb.log`, `tiling.log`, `border`, `yabai-bin`, `yabai-sudoers.sha256`, `yb-spaces.lock`) follows it.
-2. **One-time migration.** When the new state folder lacks them and the old one has them, yb copies `yabai-bin`,
-   `border` and `yabai-sudoers.sha256` from `~/.local/state/dots/`. Copy only: the old files stay. Logs start fresh.
+1. **State folder.** One helper resolves `$XDG_STATE_HOME/yb`, else `$HOME/.local/state/yb`, else (no `HOME`) the
+   relative `.local/state/yb`; an empty variable counts as unset. `Ctx::state_dir` and the yabai binary lookup
+   (`resolve_bin`, which reads `yabai-bin`) both use it. Every state file (`yb.log`, `tiling.log`, `border`,
+   `yabai-bin`, `yabai-sudoers.sha256`, `yb-spaces.lock`) follows it.
+2. **One-time migration.** At startup, before anything writes state, if the new state folder does **not exist** and
+   `$HOME/.local/state/dots/` does, yb creates the new folder and copies whichever of `yabai-bin`, `border` and
+   `yabai-sudoers.sha256` exist there. Once the new folder exists it never runs again: copying file by file would
+   bring back a `yabai-bin` that `yb use brew` deleted. Copy only: the old files stay. Logs start fresh. Failures are
+   ignored (best effort, never a panic).
    The old path appears in this migration code only, marked for removal in a later release. _(This is the one place
    the old dots path may appear in code; goal 2 applies once the migration is removed.)_
 3. **Config file.** `$XDG_CONFIG_HOME/yb/config.toml`, else `$HOME/.config/yb/config.toml`. Optional; a missing file
-   means defaults, a malformed one is a `yb.log` line and defaults (never a panic). Keys for now: the `borders` path
-   and the browser bundle id override. Precedence: environment variable, then config file, then built-in default.
-   Parsing and precedence live in `yb-core` (pure: input is the file text and the env snapshot); reading the file
-   lives in `yb`.
+   means defaults with no log line; an unreadable or malformed one means defaults plus exactly one `yb.log` line
+   `config: <path>: <parser message>` per run (never a panic, no change to exit codes). Keys: `[borders] bin` (the
+   `borders` executable) and `[browser] id` (the default browser's bundle id). Unknown keys and tables are ignored, so
+   an older yb reads a newer file. Parsed with the `toml` crate (default features off, `parse` and `serde` on).
+   Precedence per key: non-empty environment variable, then config file, then built-in default. Parsing and
+   precedence live in `yb-core` (pure: input is the file text and the values); reading the file lives in `yb`.
 4. **Variables.** Every `DOTS_*` key in `crates/yb/src/env.rs` becomes `YB_*` with the rest of the name kept
    (`DOTS_YABAI` → `YB_YABAI`, …), except the two that are also settings, which follow the naming rule:
    `DOTS_BORDERS` → `YB_BORDERS_BIN` (`borders.bin`), `DOTS_BROWSER_ID` → `YB_BROWSER_ID` (`browser.id`). Test hooks
    stay environment-only.
-5. **Which yabai.** A new read-only command prints the yabai binary the agent should run (the `yabai-bin` choice, else
-   the default), so dots' LaunchAgent can `exec "$(yb <command>)"` without reading yb's files. Add it to
-   `yb.usage.kdl` and regenerate `docs/usage.md`.
-6. **Names in help and comments.** `yb tui` and `yb bar` help no longer name `config/tuis.toml` or `config/swiftbar`;
-   `yb log`'s help names the new state path; code comments stop citing dots' `config/bin/yb`.
+5. **Which yabai.** A new read-only command, `yb which`, prints the yabai binary `yb run` starts (the `yabai-bin`
+   choice, else `/opt/homebrew/bin/yabai`) and a newline, exits 0, needs no running yabai, and writes no log or trace
+   line. Help: `Print the yabai binary yb run starts (yb use's choice, else Homebrew's)`. dots' LaunchAgent runs
+   `exec "$(yb which)"` instead of reading yb's files. Add it to `yb.usage.kdl` and regenerate `docs/usage.md`.
+6. **Names in help and comments.** Exact help: `tui` = `Open a TUI in a floating Ghostty window centred on the
+   focused screen`, its `NAME` = `The TUI's name (the window is titled tui:<name>)`; `bar` = `Print the space strip
+   for a SwiftBar plugin`; `log` = `Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai
+   events`. Code comments stop citing dots' `config/bin/yb`.
 7. **Behaviour suite.** Copy dots' `test/integration/bin/yb.spec.ts` and `support/fake-yabai.ts`, and the parts of
    `support/paths.ts` they use (`scriptPath`, `findRealBin`, `realUsageDir`), into `crates/yb/tests/acceptance/`.
    Rename the variables the suite sets to `YB_*` and its state paths to `~/.local/state/yb`. Drop the three tests that
    read dots' `config/borders/bordersrc` and `config/yabai/yabairc` (they move to dots). `scripts/accept.sh` runs the
-   suite from there, with no dots worktree; pin `bun` in `mise.toml` (and `mise.lock`).
+   suite from there, with no dots worktree; pin `bun` in `mise.toml` (and `mise.lock`). The suite finds the binary
+   through `YB_BIN`, else `target/release/yb`. Source: dots commit `e4bfc93f` (the suite is unchanged since then),
+   read with `git -C ~/.local/share/dots show e4bfc93f:<path>`.
    The suite becomes a step of `mise run gate`, so CI runs it on every PR. It runs on macOS only (it assumes macOS
-   tools) and is skipped on Linux; the macOS CI job needs `bun` and the real `usage` binary. `mise run accept` either
-   becomes an alias of that step or goes away, so the check exists in one place (`AGENTS.md`). Update the gate's
-   step list in `AGENTS.md`.
-8. **Docs.** The yb parts of dots' `docs/TILING.md` move into this repository's docs. Rule: text about what yb does
+   tools) and is skipped on Linux; it runs right after `cargo build --release`. The macOS CI job needs `bun`, `jq` and
+   the real `usage` binary (pin any the runner lacks in `mise.toml`). `scripts/accept.sh` is the one place the suite
+   is invoked; `mise run accept` and the gate both call it. Update the gate's step list in `AGENTS.md`.
+8. **Docs.** The yb parts of dots' `docs/TILING.md` move into a new `docs/guide.md`, linked from `README.md`, which
+   also documents `config.toml` (keys, variables, precedence). Rule: text about what yb does
    (its commands, `yb`'s own setup such as `yb use` and `yb sa`, its troubleshooting) moves; text about how dots wires
    it (Karabiner, `yabairc`, SwiftBar, the LaunchAgent, bootstrap) stays in dots.
 9. **AGENTS.md.** The AppleScript rule refers to this repository's suite, not dots' `config/bin/yb`; behaviour parity
    becomes "the suite lives here and changes with yb's behaviour"; the no-touch list names `~/.local/state/yb/*`
    (and keeps `~/.local/state/dots/*` until the migration is removed); `mise run accept` no longer mentions dots.
 10. **Release.** A major release (v2.0.0): ADR 0001 stabilised the CLI and file formats at v1.0.0, and this moves
-    the state folder and renames the variables. The commit that does so carries `feat!` and a `BREAKING CHANGE:`
+    the state folder and renames the variables. The commits that do so carry `feat!` and a `BREAKING CHANGE:`
     footer. The old `DOTS_*` names are not read as a fallback: only dots' tests set them, and reading them would keep
     a dots name in yb. _(Call made from ADR 0001.)_
 
@@ -118,7 +131,7 @@ Loosely after mise, only where it costs nothing now:
 Made in its own clone or worktree, never by switching `~/.local/share/dots`' branch.
 
 1. Bump the Brewfile tag to the new yb release.
-2. The LaunchAgent runs `exec "$("$HOME/.local/bin/yb" <command> 2>/dev/null || echo /opt/homebrew/bin/yabai)"`.
+2. The LaunchAgent runs `exec "$("$HOME/.local/bin/yb" which 2>/dev/null || echo /opt/homebrew/bin/yabai)"`.
 3. Remove `test/integration/bin/yb.spec.ts`, `support/fake-yabai.ts` and the yb-only parts of `support/paths.ts`;
    keep the three config-consistency tests in a new `yb-config.spec.ts`.
 4. Remove the committed `config/zsh/opt/completions/_yb`; generate it from the installed yb at bootstrap
@@ -134,12 +147,47 @@ Once the new yb is installed and before the dots PR lands, the LaunchAgent still
 window changes only the new file, so the agent would keep the old choice until the dots PR lands. Land the dots PR
 right after the yb release.
 
+## Acceptance criteria (yb PR)
+
+Each criterion is checked by the command or test named; "temp `HOME`" means a fresh temporary directory as `HOME`,
+never the real one.
+
+1. **State folder.** With a temp `HOME` and no `XDG_STATE_HOME`, a command that logs (for example a failing yabai
+   call under the stub) writes `$HOME/.local/state/yb/yb.log` and creates nothing under `$HOME/.local/state/dots`.
+   With `XDG_STATE_HOME=/x`, the folder is `/x/yb`; with it empty, `$HOME/.local/state/yb`; with no `HOME`,
+   `.local/state/yb`. `resolve_bin` reads `yabai-bin` from the same folder.
+2. **Migration.** With only the old folder holding the three files plus `yb.log` and `tiling.log`, one run leaves the
+   new folder holding exactly the three files, byte for byte, and the old folder unchanged. With the new folder
+   already present (even without `yabai-bin`), nothing is copied. With only some of the three files, those are copied
+   and the folder is created. With no old folder, the new folder is not created by the migration.
+3. **Config file.** Missing file: defaults, no log line. File `[borders` (malformed): defaults, exactly one `yb.log`
+   line starting with `config:` that names the file path, same exit code as without the file. File with unknown keys
+   and tables only: defaults, no log line. For `borders.bin` and `browser.id`: a non-empty variable wins over the
+   file, the file wins over the default, an empty variable counts as unset.
+4. **Variables.** `rg -n 'DOTS_' crates scripts mise.toml yb.usage.kdl docs/usage.md` prints nothing; every renamed
+   variable has a test or suite case that sets it under its `YB_*` name.
+5. **`yb which`.** With a temp `HOME` whose `.local/state/yb/yabai-bin` holds `/opt/y/yabai`, `yb which` prints
+   exactly `/opt/y/yabai` and a newline and exits 0; with no file, `/opt/homebrew/bin/yabai`; `tiling.log` and
+   `yb.log` are not created; it runs with `PATH=/usr/bin:/bin` and no yabai present. `kdl_matches_the_cli` passes and
+   `docs/usage.md` lists it.
+6. **No dots knowledge.** `rg -n -i 'dots' crates scripts mise.toml yb.usage.kdl docs/usage.md docs/guide.md
+   README.md AGENTS.md` prints only: the migration module, the `AGENTS.md` no-touch entry for `~/.local/state/dots`,
+   and one migration note in `docs/guide.md`. The help texts are exactly those in step 6.
+7. **Suite.** `crates/yb/tests/acceptance/` holds the suite; `mise run accept` ends with `total: 109/109` (the
+   112/112 measured on 2026-12-19 against dots, less the three tests that stay in dots); no file there names dots.
+8. **Gate and CI.** `mise run gate` runs the suite on macOS and skips it on Linux; `mise run gate` and
+   `mise run audit` pass locally; the PR's CI checks (macOS and Linux) pass.
+9. **Docs and rules.** `docs/guide.md` exists, is linked from `README.md`, and documents both config keys, their
+   variables and the precedence; `AGENTS.md` carries the rule changes in step 9 and the new gate step.
+10. **Release.** The branch has `feat!:` commits with `BREAKING CHANGE:` footers for the state folder and the
+    variables, so semantic-release computes 2.0.0.
+11. **No-touch.** During the work nothing writes to `~/.local/state/dots/*`, `~/.local/bin/yb`, the running yabai or
+    the `dev.mise.yabai` LaunchAgent, and `git -C ~/.local/share/dots branch --show-current` prints the same branch
+    before and after.
+
 ## Left to the builder
 
-- The new command's name (`yb which` is a suggestion) and output format.
-- Config key names, and whether the config parser is `toml` or a minimal parser (check `cargo deny` and the
-  dependency policy).
-- Exactly which `TILING.md` sections move, following the rule in step 8, and where they land in yb's docs.
-- Whether a dots helper stays needed in the copied `paths.ts` (for example `realUsageDir` if the Rust yb no longer
-  needs `usage` on `PATH`).
-- Commit split and order within the yb PR.
+- Private names, module internals and test helpers (for example a `paths` module for the folder helper).
+- Exactly which `TILING.md` sections move, following the rule in step 8.
+- Whether `realUsageDir` stays needed in the copied `paths.ts` (if the Rust yb no longer needs `usage` on `PATH`).
+- Commit split and order within the yb PR, as long as criterion 10 holds.
