@@ -1,22 +1,28 @@
 tasks:
 - id: WPEc
   status: Todo
-  description: Move yb's behaviour suite from dots into the yb repo
-  priority: High
+  description: 'Separate yb from dots: yb side (state folder, config.toml, YB_* vars, which-yabai command, suite, docs, AGENTS.md)'
+  annotations:
+  - entry: 2026-12-19
+    description: 'Design: docs/superpowers/specs/2026-12-19-yb-standalone-design.md (replaces the narrower suite move)'
   tags:
+  - standalone
   - tests
-  - dots
   comments:
   - FCmN
+  priority: High
 - id: Xer6
   status: Todo
-  description: Remove yb.spec.ts from dots
-  priority: High
+  description: 'Separate yb from dots: dots side (Brewfile tag, LaunchAgent asks yb, remove suite and _yb, TILING.md, YB_* vars)'
+  annotations:
+  - entry: 2026-12-19
+    description: After the yb release; own clone/worktree; land right after the release (see 'The window between the two PRs')
   tags:
-  - tests
+  - standalone
   - dots
   comments:
   - 5I3D
+  priority: High
 - id: G861
   status: Todo
   description: 'Feedback: yb notices and yb Log screen through Raycast (kb)'
@@ -38,6 +44,18 @@ tasks:
   priority: Low
   tags:
   - raycast
+- id: oLez
+  status: Todo
+  description: 'Future: publish yb as a Homebrew formula (tap) so dots stops bumping a tag per release'
+  priority: Low
+  tags:
+  - release
+- id: vofU
+  status: Todo
+  description: 'Future: make yb''s border colours config keys so dots'' bordersrc test stops pinning yb''s literals'
+  priority: Low
+  tags:
+  - standalone
 actors: []
 comments:
 - id: FCmN
