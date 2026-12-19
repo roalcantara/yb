@@ -13,14 +13,31 @@ mise run bench -- --zsh ~/.local/share/dots-yb-acceptance/config/bin/yb
 
 ## Results
 
-| Command                   | Rust mean ± σ          | zsh now (same run) | zsh 759f8220 | spec baseline | Criterion              | Pass    |
-| ------------------------- | ---------------------- | ------------------ | ------------ | ------------- | ---------------------- | ------- |
-| `yb border`               | 3.43 ± 1.77 ms         | 16.68 ± 2.08 ms    | 23.8 ms      | 50.4 ms       | ≤ 8 ms (criterion 7)   | PASS    |
-| `yb event window_focused` | 4.28 ± 1.88 ms         | 16.60 ± 2.07 ms    | 22.7 ms      | 27.5 ms       | ≤ 7 ms (criterion 8)   | PASS    |
-| `yb float` (55 + 1 calls) | 4.48 ± 0.75 ms         | —                  | —            | ~30–35 ms     | ≤ 10 ms (criterion 9)  | PASS    |
-| `yb move N --stay`        | pending owner approval | —                  | —            | ~100–150 ms   | ≤ 35 ms (criterion 10) | PENDING |
+Run of 2026-12-19 14:42 (`mise run bench -- --zsh ~/.local/share/dots-yb-acceptance/config/bin/yb --move 1017 8 9`):
 
-- Criterion 9 check: `is-floating` verified unchanged (`false` before and after 55 timed calls + 1 restore call).
-- Criterion 10 (`yb move N --stay`) moves a window on the live desktop and waits for the owner's approval before
-  running (`mise run bench -- --move <window_id> <space_a> <space_b>`).
-- Real `~/.local/state/dots/` was verified unchanged before and after the run.
+| Command                   | Rust mean ± σ                             | zsh now (same method)     | zsh 759f8220 | spec baseline | Criterion              | Pass |
+| ------------------------- | ----------------------------------------- | ------------------------- | ------------ | ------------- | ---------------------- | ---- |
+| `yb border`               | 3.60 ± 1.78 ms                            | 20.00 ± 4.28 ms           | 23.8 ms      | 50.4 ms       | ≤ 8 ms (criterion 7)   | PASS |
+| `yb event window_focused` | 5.57 ± 2.41 ms                            | 19.47 ± 2.42 ms           | 22.7 ms      | 27.5 ms       | ≤ 7 ms (criterion 8)   | PASS |
+| `yb float` (55 + 1 calls) | 5.59 ± 1.79 ms                            | —                         | —            | ~30–35 ms     | ≤ 10 ms (criterion 9)  | PASS |
+| `yb move N --stay`        | 211.80 ± 51.67 ms (0/50 runs under 50 ms) | 202.6 ± 46.0 ms (20 runs) | —            | ~100–150 ms   | ≤ 35 ms (criterion 10) | FAIL |
+
+- Criterion 9 check: `is-floating` unchanged (`false` before and after 55 timed calls + 1 restore call).
+- The real `~/.local/state/dots/` gets no line from the benchmarked binary; moving a live window still makes yabai
+  call the installed `yb` for its focus signals, and those `[yabai]` lines land in the real `tiling.log`.
+
+### Why `yb move` misses criterion 10
+
+The time is yabai's and macOS's, not the client's: Rust and zsh measure the same. With a 0.3 s settle added to the
+`--prepare` step, so that each move does not queue behind the previous one's animation (30 runs each):
+
+| Command                                 | Mean ± σ        | Min     |
+| --------------------------------------- | --------------- | ------- |
+| `yb move 9 --stay` (Rust)               | 93.8 ± 11.5 ms  | 63.8 ms |
+| `yb move 9 --stay` (zsh)                | 107.9 ± 22.9 ms | 82.3 ms |
+| `yabai -m window 1017 --space s9` alone | 28.6 ± 6.1 ms   | 20.3 ms |
+
+The move command alone takes ~29 ms, and the window never reports its new space at the first check, so every run
+also waits at least one 50 ms `window_on` step (ported from zsh: 20 checks, 50 ms apart). The floor is about 80 ms
+whatever the client; criterion 10's ≤ 35 ms assumed a ~4 ms yabai call. Meeting it would need a spec change: a
+different criterion, or a shorter poll step.
