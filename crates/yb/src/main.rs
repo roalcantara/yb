@@ -1,5 +1,8 @@
 //! `yb`: native macOS window-management CLI for `yabai`.
 
+mod env;
+mod yabai;
+
 use std::io::{self, Write};
 use std::process::ExitCode;
 
