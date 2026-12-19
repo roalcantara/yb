@@ -1,7 +1,7 @@
 use yb_core::model::Window;
 use yb_core::rules::{
-    ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, arrange_plan, border_colour, hud_uri, resize_steps,
-    rotate_degrees,
+    ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, BrowserKind, arrange_plan, border_colour,
+    browser_id_from_plist, browser_kind, hud_uri, new_window_pick, resize_steps, rotate_degrees,
 };
 
 #[test]
@@ -97,4 +97,53 @@ fn picks_border_colour() {
 fn encodes_hud_uri_like_jq() {
     assert_eq!(hud_uri("Floating"), "%7B%22text%22%3A%22Floating%22%7D");
     assert_eq!(hud_uri("Tiled"), "%7B%22text%22%3A%22Tiled%22%7D");
+}
+
+#[test]
+fn picks_first_new_window_for_app_or_any() {
+    let windows = vec![
+        Window {
+            id: 1,
+            app: "Ghostty".to_owned(),
+            display: 1,
+            is_floating: false,
+            ..Window::default()
+        },
+        Window {
+            id: 2,
+            app: "Safari".to_owned(),
+            display: 2,
+            is_floating: true,
+            ..Window::default()
+        },
+        Window {
+            id: 3,
+            app: "Ghostty".to_owned(),
+            display: 2,
+            is_floating: false,
+            ..Window::default()
+        },
+    ];
+    assert_eq!(new_window_pick("Ghostty", &[1], &windows), Some((3, 2, false)));
+    assert_eq!(new_window_pick("Ghostty", &[1, 3], &windows), None);
+    assert_eq!(new_window_pick("", &[1], &windows), Some((2, 2, true)));
+}
+
+#[test]
+fn classifies_browser_bundle_ids_case_insensitively() {
+    assert_eq!(browser_kind("org.mozilla.firefox"), BrowserKind::Firefox);
+    assert_eq!(
+        browser_kind("Org.Mozilla.FirefoxDeveloperedition"),
+        BrowserKind::Firefox
+    );
+    assert_eq!(browser_kind("com.apple.Safari"), BrowserKind::Safari);
+    assert_eq!(browser_kind("com.google.Chrome"), BrowserKind::Chromium);
+}
+
+#[test]
+fn extracts_https_handler_from_launchservices_json() {
+    let json = br#"{"LSHandlers":[{"LSHandlerURLScheme":"http","LSHandlerRoleAll":"com.old"},{"LSHandlerURLScheme":"https","LSHandlerRoleAll":"com.brave.Browser"}]}"#;
+    assert_eq!(browser_id_from_plist(json).as_deref(), Some("com.brave.Browser"));
+    assert_eq!(browser_id_from_plist(b"{}"), None);
+    assert_eq!(browser_id_from_plist(b"invalid"), None);
 }

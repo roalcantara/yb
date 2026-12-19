@@ -93,3 +93,55 @@ pub fn hud_uri(text: &str) -> String {
     }
     encoded
 }
+
+/// Default-browser family for tab/window dispatch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserKind {
+    /// Mozilla Firefox and variants (`org.mozilla.firefox*`).
+    Firefox,
+    /// Apple Safari (`com.apple.safari`).
+    Safari,
+    /// Chromium-family and other browsers.
+    Chromium,
+}
+
+/// Classifies a macOS bundle identifier case-insensitively.
+#[must_use]
+pub fn browser_kind(bundle_id: &str) -> BrowserKind {
+    let lower = bundle_id.to_ascii_lowercase();
+    if lower.starts_with("org.mozilla.firefox") {
+        BrowserKind::Firefox
+    } else if lower == "com.apple.safari" {
+        BrowserKind::Safari
+    } else {
+        BrowserKind::Chromium
+    }
+}
+
+/// Extracts the default `https` handler bundle ID from `plutil -convert json` output.
+#[must_use]
+pub fn browser_id_from_plist(json: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let handlers = value.get("LSHandlers")?.as_array()?;
+    handlers.iter().find_map(|entry| {
+        let scheme = entry.get("LSHandlerURLScheme")?.as_str()?;
+        if scheme != "https" {
+            return None;
+        }
+        entry
+            .get("LSHandlerRoleAll")?
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+    })
+}
+
+/// Returns `(id, display, is_floating)` for the first window of `app` (any app when `app` is empty)
+/// whose `id` is not present in `before`.
+#[must_use]
+pub fn new_window_pick(app: &str, before: &[u64], windows: &[Window]) -> Option<(u64, u32, bool)> {
+    windows
+        .iter()
+        .find(|w| (app.is_empty() || w.app == app) && !before.contains(&w.id))
+        .map(|w| (w.id, w.display, w.is_floating))
+}

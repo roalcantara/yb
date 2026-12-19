@@ -118,7 +118,6 @@ impl Ctx {
     }
 
     /// Returns `YB_WAIT_STEPS` parsed as `u32`, defaulting to 20.
-    #[expect(dead_code, reason = "used by window-wait loops in Tasks 9-14")]
     #[must_use]
     pub fn wait_steps(&self) -> u32 {
         self.env

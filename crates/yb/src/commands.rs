@@ -1,5 +1,6 @@
 //! Command dispatcher shared across all subcommands.
 
+mod apps;
 mod layout;
 mod spaces_keys;
 mod windows;
@@ -31,6 +32,14 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
         Command::Balance => windows::balance(ctx),
         Command::Rotate { direction } => windows::rotate(direction, ctx),
         Command::Close => windows::close(ctx),
+        Command::App { name } => apps::app(name),
+        Command::Browser { window } => apps::browser(*window, ctx),
+        Command::Term => apps::ghostty_window(None, ctx),
+        Command::Quick => apps::quick(),
+        Command::Nvim => apps::ghostty_window(Some("nvim"), ctx),
+        Command::System => apps::kb("system.screen"),
+        Command::Hotkeys => apps::kb("hotkeys.screen"),
+        Command::Notes => apps::notes(),
         other => {
             let _ = writeln!(io::stderr().lock(), "yb: {} is not ported yet", other.name());
             1

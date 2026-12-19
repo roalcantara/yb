@@ -5,6 +5,7 @@ mod cli;
 mod commands;
 mod ctx;
 mod env;
+mod osascript;
 mod trace;
 mod yabai;
 
