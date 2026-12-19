@@ -218,3 +218,27 @@ pub fn tui_window_pick(title: &str, before: &[u64], windows: &[Window]) -> Optio
         floor_i64(first.frame.h),
     ))
 }
+
+/// Formats the sudoers rule line for passwordless `yabai --load-sa`.
+#[must_use]
+pub fn sudoers_rule(user: &str, sha256_hex: &str, yabai_bin: &str) -> String {
+    format!("{user} ALL=(root) NOPASSWD: sha256:{sha256_hex} {yabai_bin} --load-sa")
+}
+
+/// Computes the updated `nvram boot-args` value if `-arm64e_preview_abi` is missing, else `None`.
+#[must_use]
+pub fn next_boot_args(nvram_stdout: &str) -> Option<String> {
+    let first_line = nvram_stdout.lines().next().unwrap_or("");
+    let current = first_line
+        .split_once('\t')
+        .map_or(first_line, |(_, rest)| rest)
+        .trim_end_matches(['\r', '\n']);
+    if format!(" {current} ").contains(" -arm64e_preview_abi ") {
+        return None;
+    }
+    if current.is_empty() {
+        Some("-arm64e_preview_abi".to_owned())
+    } else {
+        Some(format!("{current} -arm64e_preview_abi"))
+    }
+}

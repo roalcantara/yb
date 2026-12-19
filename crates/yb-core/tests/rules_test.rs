@@ -1,8 +1,8 @@
 use yb_core::model::Window;
 use yb_core::rules::{
     ArrangePlan, BORDER_HIDDEN, BORDER_NORMAL, BORDER_ZOOMED, BrowserKind, TUI_CLOSE, arrange_plan, border_colour,
-    browser_id_from_plist, browser_kind, hud_uri, new_window_pick, parse_positive_points, resize_steps, rotate_degrees,
-    tui_grid, tui_line, tui_needs_fix, tui_path, tui_window_pick,
+    browser_id_from_plist, browser_kind, hud_uri, new_window_pick, next_boot_args, parse_positive_points, resize_steps,
+    rotate_degrees, sudoers_rule, tui_grid, tui_line, tui_needs_fix, tui_path, tui_window_pick,
 };
 
 #[test]
@@ -207,4 +207,19 @@ fn validates_tui_points_and_picks_unique_tui_window() {
         },
     ];
     assert_eq!(tui_window_pick("tui:psc", &[], &two), None);
+}
+
+#[test]
+fn formats_sudoers_rule_and_computes_boot_args() {
+    assert_eq!(
+        sudoers_rule("tester", "deadbeef", "/opt/homebrew/bin/yabai"),
+        "tester ALL=(root) NOPASSWD: sha256:deadbeef /opt/homebrew/bin/yabai --load-sa"
+    );
+    assert_eq!(next_boot_args(""), Some("-arm64e_preview_abi".to_owned()));
+    assert_eq!(
+        next_boot_args("boot-args\t-v\n"),
+        Some("-v -arm64e_preview_abi".to_owned())
+    );
+    assert_eq!(next_boot_args("boot-args\t-v -arm64e_preview_abi\n"), None);
+    assert_eq!(next_boot_args("boot-args\t-arm64e_preview_abi\n"), None);
 }

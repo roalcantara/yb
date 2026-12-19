@@ -10,6 +10,7 @@ repository.workspace = true
 base64.workspace = true
 jiff.workspace = true
 rustix.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 usage-rs = { workspace = true, features = ["completions"] }
 yb-core.workspace = true

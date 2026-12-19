@@ -3,6 +3,7 @@
 mod apps;
 mod bar;
 mod layout;
+mod sa;
 mod spaces_keys;
 mod spaces_sync;
 mod tui;
@@ -52,6 +53,10 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
         } => tui::run(name, command, width, height, *pause, ctx),
         Command::Bar { svg } => bar::run(svg.as_deref(), ctx),
         Command::Spaces => spaces_sync::run(ctx),
+        Command::Sa | Command::Update => sa::setup_sa(ctx),
+        Command::Use { bin } => sa::use_yabai(bin, ctx),
+        Command::Run => sa::run_yabai(ctx),
+        Command::LoadSa => sa::load_sa(ctx),
         other => {
             let _ = writeln!(io::stderr().lock(), "yb: {} is not ported yet", other.name());
             1
