@@ -124,10 +124,11 @@ impl Ctx {
             .env
             .get_non_empty(var)
             .and_then(|raw| raw.parse::<f64>().ok())
-            .filter(|val| val.is_finite() && *val >= 0.0)
-            .unwrap_or(default);
-        if secs > 0.0 {
-            thread::sleep(Duration::from_secs_f64(secs));
+            .and_then(|val| Duration::try_from_secs_f64(val).ok())
+            .or_else(|| Duration::try_from_secs_f64(default).ok())
+            .unwrap_or(Duration::ZERO);
+        if !secs.is_zero() {
+            thread::sleep(secs);
         }
     }
 
@@ -182,5 +183,16 @@ mod tests {
             content.ends_with(" yb app Visual Studio Code: failed\n"),
             "unexpected log line: {content:?}"
         );
+    }
+
+    #[test]
+    fn sleep_secs_ignores_a_value_too_large_for_a_duration() {
+        let dir = TempDir::new().unwrap();
+        let env = Env::default()
+            .with("HOME", dir.path().to_str().unwrap())
+            .with("DOTS_YABAI", "/nonexistent/yabai")
+            .with("YB_TUI_SETTLE", "1e30");
+        let ctx = Ctx::new(env, &[]);
+        ctx.sleep_secs("YB_TUI_SETTLE", 0.0);
     }
 }

@@ -57,7 +57,11 @@ fn exit_code_from_i32(rc: i32) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    // `args()` panics on an argument that is not UTF-8; usage-rs parses the OS strings itself.
+    let raw_args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
     let cli = YbCli::parse();
 
     if let Command::Completion(completion) = &cli.command {

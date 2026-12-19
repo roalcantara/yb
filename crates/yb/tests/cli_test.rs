@@ -206,3 +206,25 @@ fn kdl_matches_the_cli() {
         assert_eq!(actual, expected, "completion choices mismatch for command {cmd}");
     }
 }
+
+#[test]
+fn non_utf8_argument_is_a_usage_error_not_a_panic() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = TempDir::new().unwrap();
+    let (yabai, _log) = write_recording_yabai(dir.path());
+    let out = Command::new(env!("CARGO_BIN_EXE_yb"))
+        .arg("focus")
+        .arg(OsStr::from_bytes(b"west\xff"))
+        .env("HOME", dir.path())
+        .env("DOTS_YABAI", &yabai)
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
