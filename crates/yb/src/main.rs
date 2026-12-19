@@ -38,6 +38,7 @@ const fn skips_yabai_preflight(cmd: &Command) -> bool {
             | Command::Sa
             | Command::Update
             | Command::Use { .. }
+            | Command::Which
             | Command::Completion(_)
     )
 }
@@ -51,6 +52,7 @@ const fn skips_closing_trace(cmd: &Command) -> bool {
             | Command::Event { .. }
             | Command::LoadSa
             | Command::Border
+            | Command::Which
             | Command::Completion(_)
     )
 }

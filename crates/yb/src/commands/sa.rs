@@ -191,6 +191,14 @@ pub fn use_yabai(bin_arg: &str, ctx: &Ctx) -> i32 {
     0
 }
 
+/// Runs `yb which`: prints the yabai binary `yb run` starts.
+#[must_use]
+pub fn which(ctx: &Ctx) -> i32 {
+    let bin = crate::yabai::resolve_bin(&ctx.env);
+    let _ = writeln!(io::stdout().lock(), "{}", bin.display());
+    0
+}
+
 /// Runs `yb run`: replaces this process with the chosen `yabai` binary via `exec`.
 #[must_use]
 pub fn run_yabai(ctx: &Ctx) -> i32 {

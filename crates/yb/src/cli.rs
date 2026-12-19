@@ -23,7 +23,7 @@ pub struct YbCli {
     pub command: Command,
 }
 
-/// Every `yb` subcommand (36 commands plus `completion`).
+/// Every `yb` subcommand (37 commands plus `completion`).
 #[derive(Subcommands, Debug)]
 pub enum Command {
     /// Focus a space: 1-10 (labels s1-s10), next, prev or recent
@@ -203,6 +203,9 @@ pub enum Command {
 
     /// Run the chosen yabai (the launchd agent's program)
     Run,
+
+    /// Print the yabai binary yb run starts (yb use's choice, else Homebrew's)
+    Which,
 
     /// Load the chosen yabai's scripting addition, never waiting for a password (yabairc)
     LoadSa,

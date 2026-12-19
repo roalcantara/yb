@@ -424,6 +424,15 @@ Run the chosen yabai (the launchd agent's program)
 ### Flags
 - **`-h --help`** — Print help
 
+## `yb which`
+
+- **Usage:** `yb which`
+
+Print the yabai binary yb run starts (yb use's choice, else Homebrew's)
+
+### Flags
+- **`-h --help`** — Print help
+
 ## `yb load-sa`
 
 - **Usage:** `yb load-sa`

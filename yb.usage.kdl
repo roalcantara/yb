@@ -177,6 +177,9 @@ cmd use help="Choose the yabai binary the agent runs and --load-sa loads, then r
 cmd run help="Run the chosen yabai (the launchd agent's program)" {
     flag "-h --help" help="Print help" action=help builtin=#true
 }
+cmd which help="Print the yabai binary yb run starts (yb use's choice, else Homebrew's)" {
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
 cmd load-sa help="Load the chosen yabai's scripting addition, never waiting for a password (yabairc)" {
     flag "-h --help" help="Print help" action=help builtin=#true
 }
