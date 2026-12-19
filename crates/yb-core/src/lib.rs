@@ -1,4 +1,5 @@
 //! Pure domain logic for `yb`: yabai wire encoding, reply types, layout/colour rules, and trace formatting.
 
+pub mod lines;
 pub mod model;
 pub mod wire;

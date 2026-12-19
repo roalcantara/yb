@@ -29,13 +29,11 @@ const ENV_KEYS: &[&str] = &[
 /// Immutable snapshot of relevant environment variables.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired into Ctx in Task 6"))]
     vars: BTreeMap<String, String>,
 }
 
 impl Env {
     /// Reads the tracked variables once from the OS environment.
-    #[expect(dead_code, reason = "wired into main in Task 6")]
     #[must_use]
     pub fn from_os() -> Self {
         let mut vars = BTreeMap::new();
@@ -56,14 +54,12 @@ impl Env {
     }
 
     /// Returns the value of `key`, if present.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired into commands in Task 6"))]
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.vars.get(key).map(String::as_str)
     }
 
     /// Returns the value of `key` only when set and non-empty.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired into commands in Task 6"))]
     #[must_use]
     pub fn get_non_empty(&self, key: &str) -> Option<&str> {
         self.get(key).filter(|value| !value.is_empty())

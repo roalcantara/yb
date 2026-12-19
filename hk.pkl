@@ -204,7 +204,7 @@ local baseline_steps = new Mapping<String, Step> {
     }
     // Layout guard: a new top-level folder is a deliberate architectural decision.
     ["root-layout"] {
-        check = #"extra=$(git ls-files | cut -s -d/ -f1 | sort -u | grep -v -x -E '\.github|\.mise|crates|docs' || true); [ -z "$extra" ] || { echo "unexpected top-level folder: $extra (allowed: .github .mise crates docs; a new one is an architectural decision, add it to hk.pkl's root-layout step)"; exit 1; }"#
+        check = #"extra=$(git ls-files | cut -s -d/ -f1 | sort -u | grep -v -x -E '\.github|\.mise|crates|docs|scripts' || true); [ -z "$extra" ] || { echo "unexpected top-level folder: $extra (allowed: .github .mise crates docs scripts; a new one is an architectural decision, add it to hk.pkl's root-layout step)"; exit 1; }"#
     }
     // docs/usage.md is generated from yb.usage.kdl and must match it.
     ["usage-md"] {

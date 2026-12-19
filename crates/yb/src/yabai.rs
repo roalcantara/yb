@@ -17,7 +17,6 @@ use socket::Socket;
 const DEFAULT_YABAI_BIN: &str = "/opt/homebrew/bin/yabai";
 
 /// Result of sending one message to `yabai`.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into Ctx in Task 6"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Output {
     /// Exit status (`0` on success).
@@ -29,18 +28,15 @@ pub struct Output {
 }
 
 /// Transport for sending `-m` messages to `yabai`.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into Ctx in Task 6"))]
 pub trait Yabai {
     /// Sends `args` (the tokens after `yabai -m`) and returns the output.
     fn send(&self, args: &[&str]) -> Output;
 
     /// Path to the resolved `yabai` binary.
-    #[expect(dead_code, reason = "wired into commands in Task 6")]
     fn bin(&self) -> &Path;
 }
 
 /// Resolves the `yabai` binary path: `DOTS_YABAI`, else `$HOME/.local/state/dots/yabai-bin`, else `/opt/homebrew/bin/yabai`.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into main in Task 6"))]
 #[must_use]
 pub fn resolve_bin(env: &Env) -> PathBuf {
     if let Some(bin) = env.get_non_empty("DOTS_YABAI") {
@@ -59,7 +55,6 @@ pub fn resolve_bin(env: &Env) -> PathBuf {
 }
 
 /// Selects the transport: `Process` when `DOTS_YABAI` is set, else `Socket` with `Process` fallback.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into main in Task 6"))]
 #[must_use]
 pub fn connect(env: &Env) -> Box<dyn Yabai> {
     let bin = resolve_bin(env);
