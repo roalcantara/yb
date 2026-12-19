@@ -19,6 +19,21 @@ struct DisplayGeom {
     h: i64,
 }
 
+fn parse_display_geom(raw: &[u8]) -> Option<DisplayGeom> {
+    let d: Display = yb_core::model::try_parse(raw)?;
+    let dg = DisplayGeom {
+        index: d.index,
+        x0: floor_i64(d.frame.x),
+        y0: floor_i64(d.frame.y),
+        w: floor_i64(d.frame.w),
+        h: floor_i64(d.frame.h),
+    };
+    if dg.index == 0 || dg.w <= 0 || dg.h <= 0 {
+        return None;
+    }
+    Some(dg)
+}
+
 /// Runs `yb tui <name> --command <command> [--width <w>] [--height <h>] [--pause]`.
 #[must_use]
 pub fn run(name: &str, command: &str, width_raw: &str, height_raw: &str, pause: bool, ctx: &Ctx) -> i32 {
@@ -46,16 +61,8 @@ pub fn run(name: &str, command: &str, width_raw: &str, height_raw: &str, pause: 
     let mut before: Vec<u64> = Vec::new();
     if ctx.yabai_present()
         && let Some(raw_display) = ctx.yq(&["query", "--displays", "--display"])
-        && !raw_display.is_empty()
+        && let Some(dg) = parse_display_geom(&raw_display)
     {
-        let d: Display = parse(&raw_display);
-        let dg = DisplayGeom {
-            index: d.index,
-            x0: floor_i64(d.frame.x),
-            y0: floor_i64(d.frame.y),
-            w: floor_i64(d.frame.w),
-            h: floor_i64(d.frame.h),
-        };
         if let Some(raw_windows) = ctx.yq(&["query", "--windows"]) {
             let windows: Vec<Window> = parse(&raw_windows);
             before = windows
@@ -173,4 +180,21 @@ fn tui_place(name: &str, title: &str, before: &[u64], dg: &DisplayGeom, width: i
         let _ = ctx.y(&["window", "--focus", &id_str]);
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_display_geom;
+
+    #[test]
+    fn parse_display_geom_rejects_empty_and_zero_geometry() {
+        assert!(parse_display_geom(b"").is_none());
+        assert!(parse_display_geom(b"{}").is_none());
+        assert!(parse_display_geom(b"not json").is_none());
+        assert!(parse_display_geom(br#"{"index":0,"frame":{"x":0,"y":0,"w":1440,"h":900}}"#).is_none());
+        assert!(parse_display_geom(br#"{"index":1,"frame":{"x":0,"y":0,"w":0,"h":900}}"#).is_none());
+
+        let dg = parse_display_geom(br#"{"index":2,"frame":{"x":100.9,"y":20.1,"w":2560,"h":1440}}"#).unwrap();
+        assert_eq!((dg.index, dg.x0, dg.y0, dg.w, dg.h), (2, 100, 20, 2560, 1440));
+    }
 }

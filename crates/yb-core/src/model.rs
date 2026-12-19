@@ -91,13 +91,19 @@ pub struct Display {
     pub frame: Frame,
 }
 
+/// Parses JSON bytes from `yabai`, returning `None` on empty or malformed JSON.
+#[must_use]
+pub fn try_parse<T: DeserializeOwned>(raw: &[u8]) -> Option<T> {
+    if raw.iter().all(u8::is_ascii_whitespace) {
+        return None;
+    }
+    serde_json::from_slice(raw).ok()
+}
+
 /// Parses JSON bytes from `yabai`, falling back to `T::default()` on empty or invalid input.
 #[must_use]
 pub fn parse<T: DeserializeOwned + Default>(raw: &[u8]) -> T {
-    if raw.is_empty() {
-        return T::default();
-    }
-    serde_json::from_slice(raw).unwrap_or_default()
+    try_parse(raw).unwrap_or_default()
 }
 
 /// Extracts the built-in display's `_spdisplays_displayID` from `system_profiler SPDisplaysDataType -json`.

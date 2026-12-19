@@ -38,7 +38,7 @@ binaries report their own.
 Each archive has a SHA-256 file and a signed proof that this repository's CI built it:
 
 ```bash
-gh attestation verify "yb-vX.Y.Z-<target>.tar.gz" --repo roalcantara/yb
+gh attestation verify "yb-X.Y.Z-<target>.tar.gz" --repo roalcantara/yb
 ```
 
 `<target>` is one of `aarch64-apple-darwin` or `x86_64-apple-darwin`.
@@ -67,6 +67,8 @@ yb completion zsh
 
 ## Documentation
 
+- [docs/usage.md](docs/usage.md): generated command and flag reference (`yb.usage.kdl`).
+- [docs/benchmarks.md](docs/benchmarks.md): latency benchmarks against the zsh `yb` implementation.
 - [docs/adr/](docs/adr/): architecture decision records.
 - [docs/superpowers/](docs/superpowers/): design specs, implementation plans, and spikes.
 - Coding agents working on `yb` start at [AGENTS.md](AGENTS.md).
@@ -87,6 +89,9 @@ mise run setup
 ```bash
 mise run gate        # tests, clippy, build, hk checks, cargo-deny, docs
 mise run gate --fast # tests and clippy only
+mise run audit       # coverage, gitleaks history, cargo-deny, zizmor, rustdoc
+mise run accept      # run the dots integration test suite against target/release/yb
+mise run bench       # benchmark border, event, and float against the live yabai socket
 ```
 
 ## Roadmap

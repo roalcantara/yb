@@ -149,8 +149,9 @@ pub enum Command {
     Notes,
 
     /// Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
-    ///
-    /// The window is titled tui:<name>; a second call focuses it. It closes when the tool exits.
+    #[usage(
+        long_help = "Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
+    )]
     Tui {
         /// The TUI's name, as in config/tuis.toml
         name: String,

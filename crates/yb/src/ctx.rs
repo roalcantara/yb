@@ -15,6 +15,12 @@ use crate::env::Env;
 use crate::trace;
 use crate::yabai::{Yabai, connect};
 
+/// Returns `true` when `path` is a regular file with any execute permission bit set (`-x`).
+#[must_use]
+pub fn is_executable_file(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
+}
+
 /// Shared runtime state for one `yb` invocation.
 pub struct Ctx {
     /// Snapshot of process environment variables.
@@ -31,6 +37,16 @@ impl Ctx {
     #[must_use]
     pub fn new(env: Env, raw_args: &[String]) -> Self {
         let yabai = connect(&env);
+        Self::from_parts(env, raw_args, yabai)
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn with_yabai(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
+        Self::from_parts(env, raw_args, yabai)
+    }
+
+    fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
         let state = env.get_non_empty("HOME").map_or_else(
             || PathBuf::from(".local/state/dots"),
             |h| PathBuf::from(h).join(".local/state/dots"),
@@ -88,8 +104,7 @@ impl Ctx {
     /// Returns `true` when the resolved `yabai` binary exists and is executable (`-x`).
     #[must_use]
     pub fn yabai_present(&self) -> bool {
-        let path = self.yabai.bin();
-        fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
+        is_executable_file(self.yabai.bin())
     }
 
     /// Queries the focused space and formats `<label or index> on display <display>`.

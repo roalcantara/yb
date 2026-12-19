@@ -1,7 +1,6 @@
 //! `yb border`: update `JankyBorders` `active_color` only when the colour or borders PID changes.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -9,7 +8,7 @@ use rustix::process::{Pid, test_kill_process};
 use yb_core::model::{Window, parse};
 use yb_core::rules::border_colour;
 
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, is_executable_file};
 
 /// Resolves the `borders` executable path: `DOTS_BORDERS`, else `$HOME/.local/share/janky-borders/bin/borders`.
 fn borders_bin(ctx: &Ctx) -> PathBuf {
@@ -20,10 +19,6 @@ fn borders_bin(ctx: &Ctx) -> PathBuf {
         || PathBuf::from(".local/share/janky-borders/bin/borders"),
         |h| PathBuf::from(h).join(".local/share/janky-borders/bin/borders"),
     )
-}
-
-fn is_executable(path: &PathBuf) -> bool {
-    fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
 }
 
 fn pid_alive(pid_str: &str) -> bool {
@@ -40,7 +35,7 @@ fn pid_alive(pid_str: &str) -> bool {
 #[must_use]
 pub fn run(ctx: &Ctx) -> i32 {
     let borders = borders_bin(ctx);
-    if !is_executable(&borders) {
+    if !is_executable_file(&borders) {
         return 0;
     }
 

@@ -3,7 +3,6 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -12,13 +11,9 @@ use sha2::{Digest as _, Sha256};
 use tempfile::NamedTempFile;
 use yb_core::rules::{next_boot_args, sudoers_rule};
 
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, is_executable_file};
 
 const HOMEBREW_YABAI: &str = "/opt/homebrew/bin/yabai";
-
-fn is_executable_file(path: &Path) -> bool {
-    fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
-}
 
 fn sha256_file_hex(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
@@ -87,35 +82,42 @@ fn setup_sa_for(yabai: &Path, ctx: &Ctx) -> i32 {
     let up_to_date = Path::new(target).exists()
         && fs::read_to_string(&stamp).is_ok_and(|text| text.trim_end_matches(['\r', '\n']) == stamp_want);
 
-    if !up_to_date && let Ok(mut tmp) = NamedTempFile::new() {
-        let _ = writeln!(tmp, "{rule}");
-        let _ = tmp.flush();
-        let tmp_path = tmp.path();
+    if !up_to_date {
+        let written = NamedTempFile::new().and_then(|mut tmp| {
+            writeln!(tmp, "{rule}")?;
+            tmp.flush()?;
+            Ok(tmp)
+        });
+        if let Ok(tmp) = written {
+            let tmp_path = tmp.path();
 
-        let visudo_ok = Command::new(visudo)
-            .arg("-cf")
-            .arg(tmp_path)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|st| st.success());
-
-        if visudo_ok {
-            let installed = Command::new(sudo)
-                .args(["install", "-m", "0440", "-o", "root", "-g", "wheel"])
+            let visudo_ok = Command::new(visudo)
+                .arg("-cf")
                 .arg(tmp_path)
-                .arg(target)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
                 .status()
                 .is_ok_and(|st| st.success());
-            if installed {
-                let _ = fs::create_dir_all(ctx.state_dir());
-                let _ = fs::write(&stamp, format!("{stamp_want}\n"));
-                let _ = writeln!(out, "yb sa: sudoers rule written for yabai {hash}");
+
+            if visudo_ok {
+                let installed = Command::new(sudo)
+                    .args(["install", "-m", "0440", "-o", "root", "-g", "wheel"])
+                    .arg(tmp_path)
+                    .arg(target)
+                    .status()
+                    .is_ok_and(|st| st.success());
+                if installed {
+                    let _ = fs::create_dir_all(ctx.state_dir());
+                    let _ = fs::write(&stamp, format!("{stamp_want}\n"));
+                    let _ = writeln!(out, "yb sa: sudoers rule written for yabai {hash}");
+                } else {
+                    let _ = writeln!(err, "yb sa: could not write {target}");
+                }
             } else {
-                let _ = writeln!(err, "yb sa: could not write {target}");
+                let _ = writeln!(err, "yb sa: visudo rejected the rule; {target} left as it was");
             }
         } else {
-            let _ = writeln!(err, "yb sa: visudo rejected the rule; {target} left as it was");
+            let _ = writeln!(err, "yb sa: could not write {target}");
         }
     }
 
@@ -194,7 +196,9 @@ pub fn use_yabai(bin_arg: &str, ctx: &Ctx) -> i32 {
 pub fn run_yabai(ctx: &Ctx) -> i32 {
     let bin = ctx.yabai.bin();
     let err = Command::new(bin).exec();
-    let _ = writeln!(io::stderr().lock(), "yb: cannot run {}: {err}", bin.display());
+    let msg = format!("cannot run {}: {err}", bin.display());
+    let _ = writeln!(io::stderr().lock(), "yb: {msg}");
+    ctx.log(&msg);
     127
 }
 

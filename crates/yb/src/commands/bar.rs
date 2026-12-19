@@ -2,31 +2,23 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use yb_core::bar::{BarItem, bar_menu, bar_model, bar_svg, bar_symbols};
-use yb_core::model::{Display, Space, Window, parse};
+use yb_core::model::{Display, Space, Window, parse, try_parse};
 
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, is_executable_file};
 
 const SF_CONFIG_JSON: &str = r#"{"renderingMode":"Palette","scale":"large","weight":"bold"}"#;
-
-fn is_executable(path: &Path) -> bool {
-    fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
-}
 
 fn fetch_bar_model(ctx: &Ctx) -> Option<Vec<BarItem>> {
     let raw_spaces = ctx.yq(&["query", "--spaces"])?;
     let raw_displays = ctx.yq(&["query", "--displays"])?;
-    if raw_spaces.is_empty() || raw_displays.is_empty() {
-        return None;
-    }
-    let spaces: Vec<Space> = parse(&raw_spaces);
-    let displays: Vec<Display> = parse(&raw_displays);
+    let spaces: Vec<Space> = try_parse(&raw_spaces)?;
+    let displays: Vec<Display> = try_parse(&raw_displays)?;
     let windows: Vec<Window> = ctx.yq(&["query", "--windows"]).map_or_else(Vec::new, |raw| parse(&raw));
     let builtin = ctx.builtin_display();
     Some(bar_model(&spaces, &displays, &windows, &builtin))
@@ -34,7 +26,7 @@ fn fetch_bar_model(ctx: &Ctx) -> Option<Vec<BarItem>> {
 
 fn bar_image(model: &[BarItem], ctx: &Ctx) -> Option<String> {
     let resvg = ctx.env.get_non_empty("DOTS_RESVG").unwrap_or("/opt/homebrew/bin/resvg");
-    if !is_executable(Path::new(resvg)) {
+    if !is_executable_file(Path::new(resvg)) {
         return None;
     }
     let dir = tempfile::tempdir().ok()?;
@@ -108,4 +100,44 @@ pub fn run(svg_colour: Option<&str>, ctx: &Ctx) -> i32 {
         let _ = writeln!(out, "{menu}");
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use tempfile::TempDir;
+
+    use super::fetch_bar_model;
+    use crate::ctx::Ctx;
+    use crate::env::Env;
+    use crate::yabai::{Output, Yabai};
+
+    struct CorruptYabai(PathBuf);
+
+    impl Yabai for CorruptYabai {
+        fn send(&self, _args: &[&str]) -> Output {
+            Output {
+                code: 0,
+                stdout: b"{not valid json".to_vec(),
+                stderr: Vec::new(),
+            }
+        }
+
+        fn bin(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    #[test]
+    fn corrupt_json_falls_back_to_none() {
+        let dir = TempDir::new().unwrap();
+        let env = Env::default().with("HOME", dir.path().to_str().unwrap());
+        let ctx = Ctx::with_yabai(
+            env,
+            &["bar".to_owned()],
+            Box::new(CorruptYabai(PathBuf::from("/bin/true"))),
+        );
+        assert!(fetch_bar_model(&ctx).is_none());
+    }
 }

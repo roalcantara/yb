@@ -68,7 +68,9 @@ jobs:
       - uses: $/.github/actions/setup
         with:
           rust-cache: "true"
-      - run: mise run gate
+      - run: |
+          mise run gate
+          mise run audit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

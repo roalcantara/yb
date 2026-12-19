@@ -17,7 +17,11 @@ pub struct PlanEntry {
 
 impl PlanEntry {
     const fn want(self) -> usize {
-        (self.hi - self.lo + 1) as usize
+        if self.hi < self.lo {
+            0
+        } else {
+            (self.hi - self.lo) as usize + 1
+        }
     }
 }
 

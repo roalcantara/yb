@@ -49,11 +49,14 @@ fn rotate_trace(path: &Path) {
     if !kept.is_empty() {
         kept.push('\n');
     }
-    let mut tmp = path.as_os_str().to_os_string();
-    tmp.push(".tmp");
-    let tmp_path = std::path::PathBuf::from(tmp);
-    if fs::write(&tmp_path, kept.as_bytes()).is_ok() {
-        let _ = fs::rename(&tmp_path, path);
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    let Ok(mut tmp) = tempfile::NamedTempFile::new_in(parent) else {
+        return;
+    };
+    if tmp.write_all(kept.as_bytes()).is_ok() && tmp.flush().is_ok() {
+        let _ = tmp.persist(path);
     }
 }
 
@@ -120,5 +123,46 @@ mod tests {
         );
         assert_eq!(lines[TRACE_KEEP_LINES - 1], "[2026-12-19 12:00:01] newest-entry");
         assert!(!state.join("tiling.log.tmp").exists());
+    }
+
+    #[test]
+    fn concurrent_rotations_leave_no_temp_files_and_valid_log() {
+        let dir = TempDir::new().unwrap();
+        let state = dir.path().join(".local/state/dots");
+        fs::create_dir_all(&state).unwrap();
+        let trace_path = state.join("tiling.log");
+
+        let mut seed = String::with_capacity(650_000);
+        for i in 1..=6000usize {
+            writeln!(
+                seed,
+                "[2026-12-19 12:00:00] line-{i:05} xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            )
+            .unwrap();
+        }
+        fs::write(&trace_path, &seed).unwrap();
+
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+        std::thread::scope(|s| {
+            for t in 0..8usize {
+                let st = state.clone();
+                let b = std::sync::Arc::clone(&barrier);
+                s.spawn(move || {
+                    b.wait();
+                    append_trace(&st, "2026-12-19 12:00:01", &format!("worker-{t}"));
+                });
+            }
+        });
+
+        let entries: Vec<String> = fs::read_dir(&state)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(entries, vec!["tiling.log".to_owned()]);
+
+        let after = fs::read_to_string(&trace_path).unwrap();
+        let lines: Vec<&str> = after.lines().collect();
+        assert!(!lines.is_empty() && lines.len() <= TRACE_KEEP_LINES + 8);
+        assert!(lines.iter().all(|l| l.starts_with("[2026-12-19 12:00:")));
     }
 }

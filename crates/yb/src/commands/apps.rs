@@ -40,8 +40,7 @@ pub fn notes() -> i32 {
 /// `yb quick`: toggle the Ghostty Quick Terminal overlay.
 #[must_use]
 pub fn quick() -> i32 {
-    let out = osascript::run_osascript(GHOSTTY_QUICK, &[]);
-    out.code
+    osascript::run_osascript_quiet(GHOSTTY_QUICK, &[])
 }
 
 /// Resolves the default `https` browser bundle identifier (`DOTS_BROWSER_ID`, else `LaunchServices` plist, else Safari).

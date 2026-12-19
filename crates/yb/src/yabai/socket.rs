@@ -29,7 +29,7 @@ fn io_failure(err: &io::Error) -> Output {
     Output {
         code: 1,
         stdout: Vec::new(),
-        stderr: err.to_string().into_bytes(),
+        stderr: format!("{err}\n").into_bytes(),
     }
 }
 
