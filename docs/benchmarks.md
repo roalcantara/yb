@@ -1,6 +1,6 @@
 # Benchmarks
 
-Measured on 2026-12-19 against the live `yabai` fork (`/Users/roalcantara/.local/share/yabai-fork-27.3/yabai`) over
+Measured on 2026-12-19 against the live `yabai` fork (`~/.local/share/yabai-fork-27.3/yabai`) over
 the Unix socket transport in an isolated temporary `HOME` (`DOTS_BORDERS=/usr/bin/true`, `YB_KEY=bench`, `DOTS_YABAI`
 unset, `hyperfine -N --warmup 5 --runs 50`).
 
