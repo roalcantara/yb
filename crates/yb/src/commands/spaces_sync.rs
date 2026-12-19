@@ -243,7 +243,7 @@ mod tests {
         let ctx = Ctx::with_yabai(env, &["spaces".to_owned()], Box::new(yabai));
 
         assert_eq!(run(&ctx), 2);
-        let log = fs::read_to_string(dir.path().join(".local/state/dots/yb.log")).unwrap_or_default();
+        let log = fs::read_to_string(dir.path().join(".local/state/yb/yb.log")).unwrap_or_default();
         assert!(
             !log.contains("falling back to labelling"),
             "unexpected labels_only fallback in log: {log}"

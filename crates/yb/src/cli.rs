@@ -169,7 +169,7 @@ pub enum Command {
         pause: bool,
     },
 
-    /// Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events
+    /// Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events
     Log {
         /// Keep following new lines
         #[usage(short = 'f', long)]

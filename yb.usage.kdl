@@ -147,7 +147,7 @@ The window is titled tui:<name>; a second call focuses it. It closes when the to
     flag "-h --help" help="Print help" action=help builtin=#true
     arg <NAME> help="The TUI's name, as in config/tuis.toml"
 }
-cmd log help="Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events" {
+cmd log help="Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events" {
     flag "-f --follow" help="Keep following new lines"
     flag "-h --help" help="Print help" action=help builtin=#true
 }

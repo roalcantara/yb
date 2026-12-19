@@ -348,7 +348,7 @@ The window is titled tui:<name>; a second call focuses it. It closes when the to
 
 - **Usage:** `yb log [-f --follow]`
 
-Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events
+Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events
 
 ### Flags
 - **`-f --follow`** — Keep following new lines

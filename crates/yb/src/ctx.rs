@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+
 use std::thread;
 use std::time::Duration;
 
@@ -47,10 +48,7 @@ impl Ctx {
     }
 
     fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
-        let state = env.get_non_empty("HOME").map_or_else(
-            || PathBuf::from(".local/state/dots"),
-            |h| PathBuf::from(h).join(".local/state/dots"),
-        );
+        let state = crate::paths::state_dir(&env);
         Self {
             env,
             yabai,
@@ -59,7 +57,7 @@ impl Ctx {
         }
     }
 
-    /// Returns `$HOME/.local/state/dots`.
+    /// Returns yb's state folder (`$XDG_STATE_HOME/yb`, else `$HOME/.local/state/yb`).
     #[must_use]
     pub fn state_dir(&self) -> &Path {
         &self.state
@@ -178,11 +176,16 @@ mod tests {
         assert_eq!(ctx.args, "app Visual Studio Code");
 
         ctx.log("failed");
-        let content = fs::read_to_string(dir.path().join(".local/state/dots/yb.log")).unwrap();
+        let content = fs::read_to_string(dir.path().join(".local/state/yb/yb.log")).unwrap();
         assert!(
             content.ends_with(" yb app Visual Studio Code: failed\n"),
             "unexpected log line: {content:?}"
         );
+        let state_entries: Vec<String> = fs::read_dir(dir.path().join(".local/state"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(state_entries, vec!["yb".to_owned()]);
     }
 
     #[test]

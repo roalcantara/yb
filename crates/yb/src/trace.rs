@@ -1,4 +1,4 @@
-//! Writers for `$HOME/.local/state/dots/yb.log` and `tiling.log` (with size rotation).
+//! Writers for `$HOME/.local/state/yb/yb.log` and `tiling.log` (with size rotation).
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -72,7 +72,7 @@ mod tests {
     #[test]
     fn fresh_home_creates_state_directory_and_writes_logs() {
         let dir = TempDir::new().unwrap();
-        let state = dir.path().join(".local/state/dots");
+        let state = dir.path().join(".local/state/yb");
         assert!(!state.exists());
 
         append_log(&state, "2026-12-19 12:00:00", "app Visual Studio Code", "boom");
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn rotates_tiling_log_above_512k_keeping_last_2000_lines() {
         let dir = TempDir::new().unwrap();
-        let state = dir.path().join(".local/state/dots");
+        let state = dir.path().join(".local/state/yb");
         fs::create_dir_all(&state).unwrap();
         let trace_path = state.join("tiling.log");
 
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn concurrent_rotations_leave_no_temp_files_and_valid_log() {
         let dir = TempDir::new().unwrap();
-        let state = dir.path().join(".local/state/dots");
+        let state = dir.path().join(".local/state/yb");
         fs::create_dir_all(&state).unwrap();
         let trace_path = state.join("tiling.log");
 

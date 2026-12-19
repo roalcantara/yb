@@ -226,7 +226,7 @@ fn dots_yabai_selects_process_and_resolve_bin_precedence() {
         PathBuf::from("/x")
     );
 
-    let state_dir = dir.path().join(".local/state/dots");
+    let state_dir = dir.path().join(".local/state/yb");
     fs::create_dir_all(&state_dir).unwrap();
     fs::write(state_dir.join("yabai-bin"), "/custom/yabai\nignored second line\n").unwrap();
     assert_eq!(

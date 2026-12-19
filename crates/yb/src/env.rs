@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 /// Keys captured from the process environment.
 const ENV_KEYS: &[&str] = &[
     "HOME",
+    "XDG_STATE_HOME",
+    "XDG_CONFIG_HOME",
     "USER",
     "PATH",
     "DOTS_YABAI",

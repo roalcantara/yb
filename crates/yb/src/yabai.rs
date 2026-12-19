@@ -36,20 +36,18 @@ pub trait Yabai {
     fn bin(&self) -> &Path;
 }
 
-/// Resolves the `yabai` binary path: `DOTS_YABAI`, else `$HOME/.local/state/dots/yabai-bin`, else `/opt/homebrew/bin/yabai`.
+/// Resolves the `yabai` binary path: `DOTS_YABAI`, else `yabai-bin` in yb's state folder, else `/opt/homebrew/bin/yabai`.
 #[must_use]
 pub fn resolve_bin(env: &Env) -> PathBuf {
     if let Some(bin) = env.get_non_empty("DOTS_YABAI") {
         return PathBuf::from(bin);
     }
-    if let Some(home) = env.get_non_empty("HOME") {
-        let marker = PathBuf::from(home).join(".local/state/dots/yabai-bin");
-        if let Ok(content) = fs::read_to_string(marker)
-            && let Some(first) = content.lines().next().map(str::trim)
-            && !first.is_empty()
-        {
-            return PathBuf::from(first);
-        }
+    let marker = crate::paths::state_dir(env).join("yabai-bin");
+    if let Ok(content) = fs::read_to_string(marker)
+        && let Some(first) = content.lines().next().map(str::trim)
+        && !first.is_empty()
+    {
+        return PathBuf::from(first);
     }
     PathBuf::from(DEFAULT_YABAI_BIN)
 }
