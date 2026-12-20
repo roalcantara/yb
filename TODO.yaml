@@ -1,6 +1,6 @@
 tasks:
 - id: WPEc
-  status: Todo
+  status: Done
   description: 'Separate yb from dots: yb side (state folder, config.toml, YB_* vars, which-yabai command, suite, docs, AGENTS.md)'
   annotations:
   - entry: 2026-12-19
