@@ -153,7 +153,8 @@ pub enum Command {
         long_help = "Open a TUI in a floating Ghostty window centred on the focused screen\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
     )]
     Tui {
-        /// The TUI's name (the window is titled tui:<name>)
+        /// The TUI's name (the window is titled `tui:<name>`)
+        #[usage(help = "The TUI's name (the window is titled tui:<name>)")]
         name: String,
         /// What to run, through the login shell
         #[usage(long)]

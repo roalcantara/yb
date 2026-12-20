@@ -4,7 +4,7 @@
 #
 # Usage:
 #   mise run bench
-#   mise run bench -- --zsh ~/.local/share/dots-yb-acceptance/config/bin/yb
+#   mise run bench -- --zsh <path to another yb build>
 #   mise run bench -- --move <window_id> <space_a_num> <space_b_num>
 set -euo pipefail
 
@@ -19,7 +19,7 @@ move_b=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
   --zsh)
-    zsh_yb="${2:?--zsh requires a path to config/bin/yb}"
+    zsh_yb="${2:?--zsh requires a path to another yb build}"
     shift 2
     ;;
   --move)

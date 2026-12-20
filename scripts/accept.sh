@@ -1,29 +1,18 @@
 #!/usr/bin/env bash
-# Runs dots' integration suite (test/integration/bin/yb.spec.ts at e4bfc93f) against target/release/yb
-# from a detached worktree, prints per-describe pass counts, and saves target/accept/summary.txt.
+# Runs yb's behaviour suite (crates/yb/tests/acceptance) against target/release/yb,
+# prints per-describe pass counts, and saves target/accept/summary.txt.
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-dots="$HOME/.local/share/dots"
-worktree="$HOME/.local/share/dots-yb-acceptance"
 junit="$repo/target/accept/junit.xml"
 summary="$repo/target/accept/summary.txt"
 
+cd "$repo"
 cargo build --release --locked --manifest-path "$repo/Cargo.toml" -p yb
-
-if [[ ! -d $worktree ]]; then
-  git -C "$dots" -c filter.sops.clean=cat -c filter.sops.smudge=cat \
-    worktree add --detach ../dots-yb-acceptance e4bfc93f
-fi
-
 mkdir -p "$repo/target/accept"
 
 set +e
-(
-  cd "$worktree"
-  XC_YB="$repo/target/release/yb" bun test test/integration/bin/yb.spec.ts \
-    --reporter=junit --reporter-outfile="$junit" "$@"
-)
+bun test crates/yb/tests/acceptance --reporter=junit --reporter-outfile="$junit" "$@"
 bun_rc=$?
 set -e
 
