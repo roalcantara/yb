@@ -13,6 +13,8 @@ const COPIED_FILES: [&str; 3] = ["yabai-bin", "border", "yabai-sudoers.sha256"];
 /// Copies the old state files into yb's state folder once, when the new folder does not exist yet.
 ///
 /// The old folder is `$HOME/.local/state/dots`. Copy only: the old files stay, and failures are ignored.
+/// The files are copied into a staging folder that is renamed into place, so a concurrent yb never sees
+/// the new folder half filled.
 pub fn migrate_state(env: &Env) {
     let Some(home) = env.get_non_empty("HOME") else {
         return;
@@ -22,14 +24,21 @@ pub fn migrate_state(env: &Env) {
     if to.exists() || !from.is_dir() {
         return;
     }
-    if fs::create_dir_all(&to).is_err() {
+    let Some(parent) = to.parent() else {
+        return;
+    };
+    let staging = parent.join(format!(".yb-migrating-{}", std::process::id()));
+    if fs::create_dir_all(parent).is_err() || fs::create_dir(&staging).is_err() {
         return;
     }
     for name in COPIED_FILES {
         let source = from.join(name);
         if source.is_file() {
-            let _ = fs::copy(&source, to.join(name));
+            let _ = fs::copy(&source, staging.join(name));
         }
+    }
+    if fs::rename(&staging, &to).is_err() {
+        let _ = fs::remove_dir_all(&staging);
     }
 }
 
@@ -93,6 +102,7 @@ mod tests {
         for (name, body) in contents {
             assert_eq!(fs::read(old.join(name)).unwrap(), body);
         }
+        assert_eq!(names_in(&home.join(".local/state")), vec!["dots", "yb"]);
     }
 
     #[test]

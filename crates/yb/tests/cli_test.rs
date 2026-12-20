@@ -93,6 +93,8 @@ fn rejects_each_argument_kind() {
         let out = Command::new(env!("CARGO_BIN_EXE_yb"))
             .args(*args)
             .env("HOME", &home)
+            .env_remove("XDG_STATE_HOME")
+            .env_remove("XDG_CONFIG_HOME")
             .env("YB_YABAI", &yabai)
             .output()
             .unwrap();
@@ -298,6 +300,8 @@ fn non_utf8_argument_is_a_usage_error_not_a_panic() {
         .arg("focus")
         .arg(OsStr::from_bytes(b"west\xff"))
         .env("HOME", dir.path())
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_CONFIG_HOME")
         .env("YB_YABAI", &yabai)
         .output()
         .unwrap();

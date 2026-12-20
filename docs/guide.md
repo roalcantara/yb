@@ -52,12 +52,12 @@ yb reads optional settings from `$XDG_CONFIG_HOME/yb/config.toml`, else `~/.conf
 | `borders.bin` (`[borders]` `bin`) | `YB_BORDERS_BIN` | The `borders` executable (default `~/.local/share/janky-borders/bin/borders`)               |
 | `browser.id` (`[browser]` `id`)   | `YB_BROWSER_ID`  | The default browser bundle id (default: the `https` handler in LaunchServices, else Safari) |
 
-Precedence for each key: a non-empty environment variable, then the config file, then the built-in default. An
+`borders.bin` takes an absolute path (`~` is not expanded). Precedence for each key: a non-empty environment variable, then the config file, then the built-in default. An
 empty variable counts as unset. Unknown keys and tables are ignored, so an older yb reads a newer file. A missing
 file means defaults with no log line; an unreadable or malformed file means defaults plus one `yb.log` line
 `config: <path>: <parser message>` per run, without changing the exit code.
 
-On its first run, when `~/.local/state/yb/` does not exist and the old folder `~/.local/state/dots/` does, yb
+On its first run, when yb's state folder (`$XDG_STATE_HOME/yb`, else `~/.local/state/yb/`) does not exist and the old folder `~/.local/state/dots/` does, yb
 creates the new folder and copies whichever of `yabai-bin`, `border` and `yabai-sudoers.sha256` exist there. It
 copies only: the old files stay, logs start fresh, and once the new folder exists the migration never runs again.
 

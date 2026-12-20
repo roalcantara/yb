@@ -38,7 +38,7 @@ done
 cargo build --release --locked --manifest-path "$repo/Cargo.toml" -p yb
 
 real_home="$HOME"
-real_yabai_bin_file="$real_home/.local/state/yb/yabai-bin"
+real_yabai_bin_file="${XDG_STATE_HOME:-$real_home/.local/state}/yb/yabai-bin"
 yabai_bin="/opt/homebrew/bin/yabai"
 if [[ -r $real_yabai_bin_file ]]; then
   read -r yabai_bin <"$real_yabai_bin_file" || true
@@ -55,6 +55,7 @@ rm -rf "$out_dir"
 mkdir -p "$out_dir"
 
 export HOME="$tmp_home"
+unset XDG_STATE_HOME XDG_CONFIG_HOME
 export YB_BORDERS_BIN="/usr/bin/true"
 export YB_KEY="bench"
 unset YB_YABAI
