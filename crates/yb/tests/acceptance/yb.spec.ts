@@ -1170,7 +1170,7 @@ describe("yb border", () => {
 
 });
 
-// macOS 27.3: yabai exits 0 for window moves that did nothing (docs/TILING.md, "Another yabai build").
+// macOS 27.3: yabai exits 0 for window moves that did nothing (docs/guide.md, "Another yabai build").
 describe("yb move", () => {
   const FAKE = join(import.meta.dir, "support/fake-yabai.ts");
   let dir = "", state = "", shim = "", home = "";
