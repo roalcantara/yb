@@ -2,4 +2,4 @@
 name = "mise-pypi-tool-environment"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = ["commit-check==2.26.1"]
+dependencies = ["commit-check==2.28.0"]
