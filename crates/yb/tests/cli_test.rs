@@ -6,7 +6,7 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
-const ALL_36_COMMANDS: &[&str] = &[
+const ALL_COMMANDS: &[&str] = &[
     "space",
     "move",
     "focus",
@@ -42,6 +42,7 @@ const ALL_36_COMMANDS: &[&str] = &[
     "update",
     "use",
     "run",
+    "which",
     "load-sa",
 ];
 
@@ -92,7 +93,9 @@ fn rejects_each_argument_kind() {
         let out = Command::new(env!("CARGO_BIN_EXE_yb"))
             .args(*args)
             .env("HOME", &home)
-            .env("DOTS_YABAI", &yabai)
+            .env_remove("XDG_STATE_HOME")
+            .env_remove("XDG_CONFIG_HOME")
+            .env("YB_YABAI", &yabai)
             .output()
             .unwrap();
         assert_eq!(
@@ -148,7 +151,7 @@ fn completion_needs_no_usage_cli() {
     assert!(script.contains("__complete_word__"));
 
     let top = complete_candidates("yb ");
-    for cmd in ALL_36_COMMANDS {
+    for cmd in ALL_COMMANDS {
         assert!(top.contains(*cmd), "completion missing command {cmd:?}; got {top:?}");
     }
 
@@ -207,6 +210,85 @@ fn kdl_matches_the_cli() {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "test helper: spawning yb binary must succeed")]
+fn run_which(home: &Path) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_yb"))
+        .arg("which")
+        .env("HOME", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("YB_YABAI")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn which_prints_the_chosen_yabai_binary() {
+    let dir = TempDir::new().unwrap();
+    let state = dir.path().join(".local/state/yb");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("yabai-bin"), "/opt/y/yabai\n").unwrap();
+    let out = run_which(dir.path());
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "/opt/y/yabai\n");
+}
+
+#[test]
+fn which_prints_homebrew_yabai_without_a_chosen_file() {
+    let dir = TempDir::new().unwrap();
+    let out = run_which(dir.path());
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "/opt/homebrew/bin/yabai\n");
+}
+
+#[test]
+fn which_writes_no_log_or_trace() {
+    let dir = TempDir::new().unwrap();
+    let state = dir.path().join(".local/state/yb");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("yabai-bin"), "/opt/y/yabai\n").unwrap();
+    let out = run_which(dir.path());
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!state.join("yb.log").exists());
+    assert!(!state.join("tiling.log").exists());
+}
+
+#[test]
+fn malformed_config_keeps_the_exit_code_and_logs_one_line() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let run = |home: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_yb"))
+            .arg("bar")
+            .env("HOME", home)
+            .env_remove("XDG_STATE_HOME")
+            .env_remove("XDG_CONFIG_HOME")
+            .env("YB_YABAI", "/nonexistent/yabai")
+            .output()
+            .unwrap()
+    };
+
+    let clean = run(&home);
+    assert_eq!(clean.status.code(), Some(0));
+    assert!(!home.join(".local/state/yb/yb.log").exists());
+
+    let config = home.join(".config/yb/config.toml");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    fs::write(&config, "[borders").unwrap();
+    let malformed = run(&home);
+    assert_eq!(malformed.status.code(), clean.status.code());
+
+    let content = fs::read_to_string(home.join(".local/state/yb/yb.log")).unwrap();
+    let config_lines: Vec<&str> = content.lines().filter(|line| line.contains("config: ")).collect();
+    assert_eq!(config_lines.len(), 1, "expected one config log line: {content:?}");
+    assert!(
+        config_lines[0].contains(&config.display().to_string()),
+        "config log line must name the path: {content:?}"
+    );
+}
+
 #[test]
 fn non_utf8_argument_is_a_usage_error_not_a_panic() {
     use std::ffi::OsStr;
@@ -218,7 +300,9 @@ fn non_utf8_argument_is_a_usage_error_not_a_panic() {
         .arg("focus")
         .arg(OsStr::from_bytes(b"west\xff"))
         .env("HOME", dir.path())
-        .env("DOTS_YABAI", &yabai)
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env("YB_YABAI", &yabai)
         .output()
         .unwrap();
     assert_eq!(

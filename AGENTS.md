@@ -2,8 +2,7 @@
 
 ## Project overview
 
-`yb` (repository `roalcantara/yb`): a single native Rust CLI for macOS window management with `yabai`, replacing dots'
-zsh `yb` script with the same command line, files and behaviour.
+`yb` (repository `roalcantara/yb`): a single native Rust CLI for macOS window management with `yabai`.
 
 ## Repository map
 
@@ -25,12 +24,12 @@ zsh `yb` script with the same command line, files and behaviour.
   `#[expect(…, reason = "…")]` only.
 - **No panics on runtime I/O:** never use `unwrap` or `expect` on I/O or yabai replies outside tests; every failure
   becomes a `yb.log` line and a non-zero exit code.
-- **AppleScript verbatim:** every AppleScript passed to `osascript` is copied character for character from dots'
-  `config/bin/yb` (same `-e` splits and argv order), because the acceptance suite stubs `osascript` by matching script
+- **AppleScript verbatim:** keep every AppleScript passed to `osascript` character for character (same `-e` splits
+  and argv order), because the acceptance suite (`crates/yb/tests/acceptance/`) stubs `osascript` by matching script
   text.
-- **No-touch list:** never modify `~/.local/bin/yb`, the running `yabai` process, the `dev.mise.yabai` LaunchAgent, or
-  `~/.local/state/dots/*` during development or benchmarking. Benchmarks and live checks use a temporary `HOME`. Never
-  switch the branch of `~/.local/share/dots`.
+- **No-touch list:** never modify `~/.local/bin/yb`, the running `yabai` process, the `dev.mise.yabai` LaunchAgent,
+  `~/.local/state/yb/*`, or `~/.local/state/dots/*` (while the migration exists) during development or benchmarking.
+  Benchmarks and live checks use a temporary `HOME`. Never switch the branch of `~/.local/share/dots`.
 
 ## Naming conventions
 
@@ -50,10 +49,10 @@ mise run gate
 ```
 
 It runs, in order, stopping at the first failure: `cargo nextest run`, `cargo test --doc`, `cargo clippy -D warnings`,
-`cargo build --release`, `hk check --all`, `cargo deny check`, and `cargo doc -D warnings`. `mise run gate --fast` runs
-only the first three.
+`cargo build --release`, `bash scripts/accept.sh` (macOS only), `hk check --all`, `cargo deny check`, and
+`cargo doc -D warnings`. `mise run gate --fast` runs only the first three.
 
-Run the dots integration suite against the local binary:
+Run the behaviour suite against the local binary:
 
 ```bash
 mise run accept
@@ -63,8 +62,8 @@ mise run accept
 
 - Write the failing test first. Unit tests sit beside the code in `#[cfg(test)]` modules; integration tests live in
   `crates/*/tests/`.
-- Behaviour parity is verified against dots' `test/integration/bin/yb.spec.ts` via `mise run accept` without editing
-  the suite file.
+- The behaviour suite lives in `crates/yb/tests/acceptance/` and changes with yb's behaviour; `mise run accept` runs
+  it against the local binary.
 
 ## Commits
 

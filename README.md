@@ -13,9 +13,9 @@ yabai's Unix domain socket, parses replies in-process, and needs no shell, `jq`,
 ## Features
 
 - **Direct socket transport**: speaks yabai's binary client protocol over `/tmp/yabai_$USER.socket`, falling back to
-  spawning `yabai -m` when connecting fails or `DOTS_YABAI` is set.
+  spawning `yabai -m` when connecting fails or `YB_YABAI` is set.
 - **Self-contained CLI**: command parsing and shell completions are built in via `usage-rs`, pinned in `Cargo.lock`.
-- **Full command set**: 36 subcommands covering spaces, window focus/move/swap, layout, borders, apps, TUI windows,
+- **Full command set**: 37 subcommands covering spaces, window focus/move/swap, layout, borders, apps, TUI windows,
   status bar rendering, scripting addition checks, and tracing.
 - **Zero-panic error path**: failures append a structured line to `yb.log` and exit with the underlying status code.
 
@@ -67,6 +67,8 @@ yb completion zsh
 
 ## Documentation
 
+- [docs/guide.md](docs/guide.md): spaces and screens, the menu bar strip, TUIs, configuration, another yabai build
+  and troubleshooting.
 - [docs/usage.md](docs/usage.md): generated command and flag reference (`yb.usage.kdl`).
 - [docs/benchmarks.md](docs/benchmarks.md): latency benchmarks against the zsh `yb` implementation.
 - [docs/adr/](docs/adr/): architecture decision records.
@@ -87,10 +89,10 @@ mise run setup
 ### Running Tests
 
 ```bash
-mise run gate        # tests, clippy, build, hk checks, cargo-deny, docs
+mise run gate        # tests, clippy, build, acceptance (macOS), hk checks, cargo-deny, docs
 mise run gate --fast # tests and clippy only
 mise run audit       # coverage, gitleaks history, cargo-deny, zizmor, rustdoc
-mise run accept      # run the dots integration test suite against target/release/yb
+mise run accept      # run yb's behaviour suite against target/release/yb
 mise run bench       # benchmark border, event, and float against the live yabai socket
 ```
 

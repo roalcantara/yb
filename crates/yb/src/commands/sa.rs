@@ -53,11 +53,11 @@ pub fn setup_sa(ctx: &Ctx) -> i32 {
 }
 
 fn setup_sa_for(yabai: &Path, ctx: &Ctx) -> i32 {
-    let sudo = ctx.env.get_non_empty("DOTS_SUDO").unwrap_or("sudo");
-    let visudo = ctx.env.get_non_empty("DOTS_VISUDO").unwrap_or("visudo");
+    let sudo = ctx.env.get_non_empty("YB_SUDO").unwrap_or("sudo");
+    let visudo = ctx.env.get_non_empty("YB_VISUDO").unwrap_or("visudo");
     let target = ctx
         .env
-        .get_non_empty("DOTS_SUDOERS")
+        .get_non_empty("YB_SUDOERS")
         .unwrap_or("/private/etc/sudoers.d/yabai");
     let stamp = ctx.state_dir().join("yabai-sudoers.sha256");
 
@@ -121,7 +121,7 @@ fn setup_sa_for(yabai: &Path, ctx: &Ctx) -> i32 {
         }
     }
 
-    let csrutil = ctx.env.get_non_empty("DOTS_CSRUTIL").unwrap_or("csrutil");
+    let csrutil = ctx.env.get_non_empty("YB_CSRUTIL").unwrap_or("csrutil");
     let sip = Command::new(csrutil)
         .arg("status")
         .stderr(Stdio::null())
@@ -136,7 +136,7 @@ fn setup_sa_for(yabai: &Path, ctx: &Ctx) -> i32 {
         return 0;
     }
 
-    let nvram = ctx.env.get_non_empty("DOTS_NVRAM").unwrap_or("nvram");
+    let nvram = ctx.env.get_non_empty("YB_NVRAM").unwrap_or("nvram");
     let nvram_stdout = Command::new(nvram)
         .arg("boot-args")
         .stderr(Stdio::null())
@@ -191,6 +191,14 @@ pub fn use_yabai(bin_arg: &str, ctx: &Ctx) -> i32 {
     0
 }
 
+/// Runs `yb which`: prints the yabai binary `yb run` starts.
+#[must_use]
+pub fn which(ctx: &Ctx) -> i32 {
+    let bin = crate::yabai::resolve_bin(&ctx.env);
+    let _ = writeln!(io::stdout().lock(), "{}", bin.display());
+    0
+}
+
 /// Runs `yb run`: replaces this process with the chosen `yabai` binary via `exec`.
 #[must_use]
 pub fn run_yabai(ctx: &Ctx) -> i32 {
@@ -202,10 +210,10 @@ pub fn run_yabai(ctx: &Ctx) -> i32 {
     127
 }
 
-/// Runs `yb load-sa`: `<DOTS_SUDO or sudo> -n <bin> --load-sa`.
+/// Runs `yb load-sa`: `<YB_SUDO or sudo> -n <bin> --load-sa`.
 #[must_use]
 pub fn load_sa(ctx: &Ctx) -> i32 {
-    let sudo = ctx.env.get_non_empty("DOTS_SUDO").unwrap_or("sudo");
+    let sudo = ctx.env.get_non_empty("YB_SUDO").unwrap_or("sudo");
     match Command::new(sudo)
         .arg("-n")
         .arg(ctx.yabai.bin())

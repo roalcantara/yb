@@ -1,7 +1,7 @@
-//! Verbatim `osascript` runner and `AppleScript` fragments copied from dots' `config/bin/yb`.
+//! Verbatim `osascript` runner and `AppleScript` fragments.
 //!
-//! Every script keeps the exact `-e` splits and wording of `config/bin/yb` because the dots
-//! integration suite stubs `osascript` by matching script text.
+//! Every script keeps its exact `-e` splits and wording because the acceptance suite
+//! (`crates/yb/tests/acceptance/`) stubs `osascript` by matching script text.
 
 use std::process::{Command, Stdio};
 

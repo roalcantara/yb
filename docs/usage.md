@@ -326,12 +326,12 @@ Open Raycast Notes
 
 - **Usage:** `yb tui <FLAGS> <NAME>`
 
-Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
+Open a TUI in a floating Ghostty window centred on the focused screen
 
 The window is titled tui:<name>; a second call focuses it. It closes when the tool exits.
 
 ### Arguments
-- **`<NAME>`** — The TUI's name, as in config/tuis.toml
+- **`<NAME>`** — The TUI's name (the window is titled tui:<name>)
 
 ### Flags
 - **`--command <COMMAND>`** — What to run, through the login shell
@@ -348,7 +348,7 @@ The window is titled tui:<name>; a second call focuses it. It closes when the to
 
 - **Usage:** `yb log [-f --follow]`
 
-Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events
+Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events
 
 ### Flags
 - **`-f --follow`** — Keep following new lines
@@ -370,7 +370,7 @@ Trace a yabai event (yabairc signals call this)
 
 - **Usage:** `yb bar [--svg <colour>]`
 
-Print the space strip for the SwiftBar plugin (config/swiftbar)
+Print the space strip for a SwiftBar plugin
 
 ### Flags
 - **`--svg <colour>`** — Print the strip as SVG in this colour instead (for checks)
@@ -420,6 +420,15 @@ Choose the yabai binary the agent runs and --load-sa loads, then refresh the sud
 - **Usage:** `yb run`
 
 Run the chosen yabai (the launchd agent's program)
+
+### Flags
+- **`-h --help`** — Print help
+
+## `yb which`
+
+- **Usage:** `yb which`
+
+Print the yabai binary yb run starts (yb use's choice, else Homebrew's)
 
 ### Flags
 - **`-h --help`** — Print help

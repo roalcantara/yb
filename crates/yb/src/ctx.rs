@@ -10,7 +10,9 @@ use std::time::Duration;
 use jiff::ZonedDateTime;
 use yb_core::lines::where_text;
 use yb_core::model::{Space, builtin_display_from_profiler, parse};
+use yb_core::settings::Settings;
 
+use crate::config;
 use crate::env::Env;
 use crate::trace;
 use crate::yabai::{Yabai, connect};
@@ -25,10 +27,12 @@ pub fn is_executable_file(path: &Path) -> bool {
 pub struct Ctx {
     /// Snapshot of process environment variables.
     pub env: Env,
-    /// Selected `yabai` transport (socket default, process fallback or `DOTS_YABAI`).
+    /// Selected `yabai` transport (socket default, process fallback or `YB_YABAI`).
     pub yabai: Box<dyn Yabai>,
     /// Raw CLI arguments joined by a single space (matching zsh's `$*`).
     pub args: String,
+    /// Settings from `config.toml` (or defaults).
+    pub settings: Settings,
     state: PathBuf,
 }
 
@@ -36,30 +40,34 @@ impl Ctx {
     /// Builds a runtime context from an environment snapshot and raw CLI arguments (excluding argv0).
     #[must_use]
     pub fn new(env: Env, raw_args: &[String]) -> Self {
+        let (settings, config_line) = config::load(&env);
         let yabai = connect(&env);
-        Self::from_parts(env, raw_args, yabai)
+        let ctx = Self::from_parts(env, raw_args, yabai, settings);
+        if let Some(line) = config_line {
+            ctx.log(&line);
+        }
+        ctx
     }
 
     #[cfg(test)]
     #[must_use]
     pub fn with_yabai(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
-        Self::from_parts(env, raw_args, yabai)
+        let (settings, _) = config::load(&env);
+        Self::from_parts(env, raw_args, yabai, settings)
     }
 
-    fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>) -> Self {
-        let state = env.get_non_empty("HOME").map_or_else(
-            || PathBuf::from(".local/state/dots"),
-            |h| PathBuf::from(h).join(".local/state/dots"),
-        );
+    fn from_parts(env: Env, raw_args: &[String], yabai: Box<dyn Yabai>, settings: Settings) -> Self {
+        let state = crate::paths::state_dir(&env);
         Self {
             env,
             yabai,
             args: raw_args.join(" "),
+            settings,
             state,
         }
     }
 
-    /// Returns `$HOME/.local/state/dots`.
+    /// Returns yb's state folder (`$XDG_STATE_HOME/yb`, else `$HOME/.local/state/yb`).
     #[must_use]
     pub fn state_dir(&self) -> &Path {
         &self.state
@@ -141,10 +149,10 @@ impl Ctx {
             .unwrap_or(20)
     }
 
-    /// Reads the built-in display ID from `DOTS_DISPLAYS_JSON` or `system_profiler SPDisplaysDataType -json`.
+    /// Reads the built-in display ID from `YB_DISPLAYS_JSON` or `system_profiler SPDisplaysDataType -json`.
     #[must_use]
     pub fn builtin_display(&self) -> String {
-        let bytes = if let Some(path) = self.env.get_non_empty("DOTS_DISPLAYS_JSON") {
+        let bytes = if let Some(path) = self.env.get_non_empty("YB_DISPLAYS_JSON") {
             fs::read(path).unwrap_or_default()
         } else {
             std::process::Command::new("system_profiler")
@@ -172,16 +180,42 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_YABAI", "/nonexistent/yabai");
+            .with("YB_YABAI", "/nonexistent/yabai");
         let raw_args = vec!["app".to_owned(), "Visual Studio Code".to_owned()];
         let ctx = Ctx::new(env, &raw_args);
         assert_eq!(ctx.args, "app Visual Studio Code");
 
         ctx.log("failed");
-        let content = fs::read_to_string(dir.path().join(".local/state/dots/yb.log")).unwrap();
+        let content = fs::read_to_string(dir.path().join(".local/state/yb/yb.log")).unwrap();
         assert!(
             content.ends_with(" yb app Visual Studio Code: failed\n"),
             "unexpected log line: {content:?}"
+        );
+        let state_entries: Vec<String> = fs::read_dir(dir.path().join(".local/state"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(state_entries, vec!["yb".to_owned()]);
+    }
+
+    #[test]
+    fn ctx_new_logs_a_malformed_config_once() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join(".config/yb/config.toml");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "[borders").unwrap();
+        let env = Env::default()
+            .with("HOME", dir.path().to_str().unwrap())
+            .with("YB_YABAI", "/nonexistent/yabai");
+        let ctx = Ctx::new(env, &["border".to_owned()]);
+        assert_eq!(ctx.settings, yb_core::settings::Settings::default());
+        let content = fs::read_to_string(dir.path().join(".local/state/yb/yb.log")).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 1, "expected one log line: {content:?}");
+        assert!(lines[0].contains("config: "), "unexpected log line: {lines:?}");
+        assert!(
+            lines[0].contains(&path.display().to_string()),
+            "log line must name the path: {lines:?}"
         );
     }
 
@@ -190,7 +224,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let env = Env::default()
             .with("HOME", dir.path().to_str().unwrap())
-            .with("DOTS_YABAI", "/nonexistent/yabai")
+            .with("YB_YABAI", "/nonexistent/yabai")
             .with("YB_TUI_SETTLE", "1e30");
         let ctx = Ctx::new(env, &[]);
         ctx.sleep_secs("YB_TUI_SETTLE", 0.0);

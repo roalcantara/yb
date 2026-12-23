@@ -59,6 +59,7 @@ pub fn run(cmd: &Command, ctx: &Ctx) -> i32 {
         Command::Sa | Command::Update => sa::setup_sa(ctx),
         Command::Use { bin } => sa::use_yabai(bin, ctx),
         Command::Run => sa::run_yabai(ctx),
+        Command::Which => sa::which(ctx),
         Command::LoadSa => sa::load_sa(ctx),
         // Handled in `main` before constructing `Ctx`.
         Command::Completion(_) => 0,

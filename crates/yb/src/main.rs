@@ -3,9 +3,12 @@
 mod border;
 mod cli;
 mod commands;
+mod config;
 mod ctx;
 mod env;
+mod migrate;
 mod osascript;
+mod paths;
 mod trace;
 mod yabai;
 
@@ -35,6 +38,7 @@ const fn skips_yabai_preflight(cmd: &Command) -> bool {
             | Command::Sa
             | Command::Update
             | Command::Use { .. }
+            | Command::Which
             | Command::Completion(_)
     )
 }
@@ -48,6 +52,7 @@ const fn skips_closing_trace(cmd: &Command) -> bool {
             | Command::Event { .. }
             | Command::LoadSa
             | Command::Border
+            | Command::Which
             | Command::Completion(_)
     )
 }
@@ -74,7 +79,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let ctx = Ctx::new(Env::from_os(), &raw_args);
+    let env = Env::from_os();
+    migrate::migrate_state(&env);
+    let ctx = Ctx::new(env, &raw_args);
 
     if !skips_yabai_preflight(&cli.command) && !ctx.yabai_present() {
         let bin = ctx.yabai.bin().display();

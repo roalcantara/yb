@@ -23,7 +23,7 @@ pub struct YbCli {
     pub command: Command,
 }
 
-/// Every `yb` subcommand (36 commands plus `completion`).
+/// Every `yb` subcommand (37 commands plus `completion`).
 #[derive(Subcommands, Debug)]
 pub enum Command {
     /// Focus a space: 1-10 (labels s1-s10), next, prev or recent
@@ -148,12 +148,13 @@ pub enum Command {
     /// Open Raycast Notes
     Notes,
 
-    /// Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)
+    /// Open a TUI in a floating Ghostty window centred on the focused screen
     #[usage(
-        long_help = "Open a TUI in a floating Ghostty window centred on the focused screen (config/tuis.toml)\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
+        long_help = "Open a TUI in a floating Ghostty window centred on the focused screen\n\nThe window is titled tui:<name>; a second call focuses it. It closes when the tool exits."
     )]
     Tui {
-        /// The TUI's name, as in config/tuis.toml
+        /// The TUI's name (the window is titled `tui:<name>`)
+        #[usage(help = "The TUI's name (the window is titled tui:<name>)")]
         name: String,
         /// What to run, through the login shell
         #[usage(long)]
@@ -169,7 +170,7 @@ pub enum Command {
         pause: bool,
     },
 
-    /// Show the tiling trace (~/.local/state/dots/tiling.log): keys, yb calls, yabai events
+    /// Show the tiling trace (~/.local/state/yb/tiling.log): keys, yb calls, yabai events
     Log {
         /// Keep following new lines
         #[usage(short = 'f', long)]
@@ -179,7 +180,7 @@ pub enum Command {
     /// Trace a yabai event (yabairc signals call this)
     Event { name: String },
 
-    #[usage(help = "Print the space strip for the SwiftBar plugin (config/swiftbar)")]
+    #[usage(help = "Print the space strip for a SwiftBar plugin")]
     Bar {
         /// Print the strip as SVG in this colour instead (for checks)
         #[usage(long, value_name = "colour")]
@@ -203,6 +204,9 @@ pub enum Command {
 
     /// Run the chosen yabai (the launchd agent's program)
     Run,
+
+    /// Print the yabai binary yb run starts (yb use's choice, else Homebrew's)
+    Which,
 
     /// Load the chosen yabai's scripting addition, never waiting for a password (yabairc)
     LoadSa,

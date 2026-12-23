@@ -1,0 +1,70 @@
+tasks:
+- id: WPEc
+  status: Done
+  description: 'Separate yb from dots: yb side (state folder, config.toml, YB_* vars, which-yabai command, suite, docs, AGENTS.md)'
+  annotations:
+  - entry: 2026-12-19
+    description: 'Design: docs/superpowers/specs/2026-12-19-yb-standalone-design.md (replaces the narrower suite move)'
+  tags:
+  - standalone
+  - tests
+  comments:
+  - FCmN
+  priority: High
+- id: Xer6
+  status: Todo
+  description: 'Separate yb from dots: dots side (Brewfile tag, LaunchAgent asks yb, remove suite and _yb, TILING.md, YB_* vars)'
+  annotations:
+  - entry: 2026-12-19
+    description: After the yb release; own clone/worktree; land right after the release (see 'The window between the two PRs')
+  tags:
+  - standalone
+  - dots
+  comments:
+  - 5I3D
+  priority: High
+- id: G861
+  status: Todo
+  description: 'Feedback: yb notices and yb Log screen through Raycast (kb)'
+  priority: Medium
+  tags:
+  - feedback
+  comments:
+  - 7LUO
+- id: keAl
+  status: Todo
+  description: 'Future: move yb''s Raycast commands from kb into the yb repo'
+  priority: Low
+  tags:
+  - feedback
+  - raycast
+- id: B6Db
+  status: Todo
+  description: 'Future: replace SwiftBar with a Raycast menu bar command'
+  priority: Low
+  tags:
+  - raycast
+- id: oLez
+  status: Todo
+  description: 'Future: publish yb as a Homebrew formula (tap) so dots stops bumping a tag per release'
+  priority: Low
+  tags:
+  - release
+- id: vofU
+  status: Todo
+  description: 'Future: make yb''s border colours config keys so dots'' bordersrc test stops pinning yb''s literals'
+  priority: Low
+  tags:
+  - standalone
+actors: []
+comments:
+- id: FCmN
+  text: 'Copy dots'' test/integration/bin/yb.spec.ts (112 tests) and the fixtures/helpers it uses into this repo as is, run with bun from mise run accept (replaces scripts/accept.sh''s pinned dots worktree). Update AGENTS.md: the suite changes with yb''s behaviour.'
+  task_id: WPEc
+- id: 5I3D
+  text: dots PR from its own worktree/clone (never switch ~/.local/share/dots' branch). Remove yb.spec.ts and fixtures only it uses. Land after the yb-side move.
+  task_id: Xer6
+- id: 7LUO
+  text: 'Draft: docs/superpowers/specs/2026-12-19-yb-feedback-design.md (builder check done). Starts after both suite PRs merge; then owner approval, then writing-plans. Research: docs/superpowers/research/2026-12-19-yb-failure-feedback.md'
+  task_id: G861
+project: yb

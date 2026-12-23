@@ -8,35 +8,36 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
-jactionlint = "2.7.1"
+jactionlint = "2.7.2"
 "aqua:gitleaks/gitleaks" = "8.30.1"
-"aqua:jackchuka/mdschema" = "0.17.0"
+"aqua:jackchuka/mdschema" = "0.17.2"
 "aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
 "github:bnjbvr/cargo-machete" = "0.10.1"
-"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
-dprint = "0.66.2"
-hk = { version = "2.15.0", workflow = "release.yml" }
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.154"
+dprint = "0.67.2"
+hk = { version = "2.18.0", workflow = "release.yml" }
 ls-lint = "2.3.2"
 # Generates docs/usage.md from yb.usage.kdl (hk's usage-md step).
-usage = "7.6.0"
+usage = "7.7.0"
 pinact = "5.0.2"
 # Provides cchk, which hk's branch step runs.
-"pipx:commit-check" = "2.26.1"
+"pipx:commit-check" = "2.28.0"
 # Installs pipx tools from their locks in .mise/locks (mise needs uv >= 0.12.10 for that).
-uv = "0.13.13"
+uv = "0.14.0"
 # The interpreter the pipx tools run on: mise probes `python` on PATH before installing one (2026.10.7).
 python = "3.13.18"
-pkl = "0.33.1"
+pkl = "0.33.2"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 taplo = "0.10.0"
 # TOML linting against schemas (tombi.toml); taplo formats.
-tombi = "1.11.4"
+tombi = "1.12.1"
 typos = "1.53.0"
 zizmor = "1.33.1"
 "npm:quick-commitlint" = { version = "0.1.3", allow_low_downloads = true }
-node = "26.14.0"
+node = "26.15.1"
+bun = "1.5.0"
 
 [tasks.setup]
 description = "Install tools, fetch crates and the git hooks"
@@ -65,6 +66,7 @@ run = '''
   cargo clippy --workspace --all-targets --locked -- -D warnings
   if [ "${usage_fast:-false}" = "true" ]; then exit 0; fi
   cargo build --workspace --release --locked
+  if [ "$(uname -s)" = Darwin ]; then bash scripts/accept.sh; fi
   hk check --all
   cargo deny check
   RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
@@ -75,7 +77,7 @@ description = "Run the slow and release hk profiles (rustdoc, coverage, cargo-de
 run = "hk check --all --profile candidate --profile release"
 
 [tasks.accept]
-description = "Run the dots integration suite against target/release/yb"
+description = "Run yb's behaviour suite against target/release/yb"
 run = 'bash scripts/accept.sh "$@"'
 
 [tasks.bench]

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Benchmarks target/release/yb against live yabai in an isolated temporary HOME
-# (never touching ~/.local/state/dots/* or the live borders process).
+# (never touching ~/.local/state/yb/* or the live borders process).
 #
 # Usage:
 #   mise run bench
-#   mise run bench -- --zsh ~/.local/share/dots-yb-acceptance/config/bin/yb
+#   mise run bench -- --zsh <path to another yb build>
 #   mise run bench -- --move <window_id> <space_a_num> <space_b_num>
 set -euo pipefail
 
@@ -19,7 +19,7 @@ move_b=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
   --zsh)
-    zsh_yb="${2:?--zsh requires a path to config/bin/yb}"
+    zsh_yb="${2:?--zsh requires a path to another yb build}"
     shift 2
     ;;
   --move)
@@ -38,7 +38,7 @@ done
 cargo build --release --locked --manifest-path "$repo/Cargo.toml" -p yb
 
 real_home="$HOME"
-real_yabai_bin_file="$real_home/.local/state/dots/yabai-bin"
+real_yabai_bin_file="${XDG_STATE_HOME:-$real_home/.local/state}/yb/yabai-bin"
 yabai_bin="/opt/homebrew/bin/yabai"
 if [[ -r $real_yabai_bin_file ]]; then
   read -r yabai_bin <"$real_yabai_bin_file" || true
@@ -46,18 +46,19 @@ fi
 
 tmp_home=$(mktemp -d)
 trap 'rm -rf "$tmp_home"' EXIT
-mkdir -p "$tmp_home/.local/state/dots"
+mkdir -p "$tmp_home/.local/state/yb"
 if [[ -r $real_yabai_bin_file ]]; then
-  cp "$real_yabai_bin_file" "$tmp_home/.local/state/dots/yabai-bin"
+  cp "$real_yabai_bin_file" "$tmp_home/.local/state/yb/yabai-bin"
 fi
 
 rm -rf "$out_dir"
 mkdir -p "$out_dir"
 
 export HOME="$tmp_home"
-export DOTS_BORDERS="/usr/bin/true"
+unset XDG_STATE_HOME XDG_CONFIG_HOME
+export YB_BORDERS_BIN="/usr/bin/true"
 export YB_KEY="bench"
-unset DOTS_YABAI
+unset YB_YABAI
 
 # Criterion 7: yb border (<= 8 ms mean)
 hyperfine --style basic -N --warmup 5 --runs 50 \

@@ -25,7 +25,7 @@ fn fetch_bar_model(ctx: &Ctx) -> Option<Vec<BarItem>> {
 }
 
 fn bar_image(model: &[BarItem], ctx: &Ctx) -> Option<String> {
-    let resvg = ctx.env.get_non_empty("DOTS_RESVG").unwrap_or("/opt/homebrew/bin/resvg");
+    let resvg = ctx.env.get_non_empty("YB_RESVG").unwrap_or("/opt/homebrew/bin/resvg");
     if !is_executable_file(Path::new(resvg)) {
         return None;
     }
